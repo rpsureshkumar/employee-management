@@ -113,6 +113,9 @@ export function EmployeeDetailPage() {
         ))}
       </dl>
       <p>
+        <Link to={`/employees/${data.id}/edit`}>Edit</Link>
+      </p>
+      <p>
         <Link to="/employees">Back to employees</Link>
       </p>
     </>
