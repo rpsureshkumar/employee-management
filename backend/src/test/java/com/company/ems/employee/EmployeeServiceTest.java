@@ -1,0 +1,98 @@
+package com.company.ems.employee;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+
+import com.company.ems.department.Department;
+import com.company.ems.department.DepartmentRepository;
+import com.company.ems.error.ConflictException;
+import com.company.ems.error.InvalidRequestException;
+import com.company.ems.error.NotFoundException;
+
+class EmployeeServiceTest {
+
+    private final EmployeeRepository employeeRepository = mock(EmployeeRepository.class);
+    private final DepartmentRepository departmentRepository = mock(DepartmentRepository.class);
+    private final EmployeeService employeeService = new EmployeeService(employeeRepository, departmentRepository);
+
+    private EmployeeRequest request(String email, Long managerId) {
+        return new EmployeeRequest("Ana", "Silva", email, null, "Accountant", 1L, managerId,
+                LocalDate.of(2020, 1, 15), new BigDecimal("52000.50"));
+    }
+
+    private void givenDepartment() {
+        when(departmentRepository.findById(1L)).thenReturn(Optional.of(new Department("Finance", null)));
+    }
+
+    @Test
+    void storesEmailInLowerCaseAndActivatesEmployee() {
+        givenDepartment();
+        when(employeeRepository.saveAndFlush(any(Employee.class))).thenAnswer(call -> call.getArgument(0));
+
+        EmployeeResponse response = employeeService.createEmployee(request(" Ana@Example.com ", null));
+
+        assertThat(response.email()).isEqualTo("ana@example.com");
+        assertThat(response.status()).isEqualTo(EmployeeStatus.ACTIVE);
+        assertThat(response.manager()).isNull();
+    }
+
+    @Test
+    void rejectsEmailAlreadyUsed() {
+        when(employeeRepository.existsByEmail("ana@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> employeeService.createEmployee(request("Ana@Example.com", null)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("That email is already used");
+        verify(employeeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void reportsConflictWhenDatabaseRejectsDuplicateEmail() {
+        givenDepartment();
+        when(employeeRepository.saveAndFlush(any(Employee.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertThatThrownBy(() -> employeeService.createEmployee(request("ana@example.com", null)))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void rejectsUnknownDepartment() {
+        when(departmentRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.createEmployee(request("ana@example.com", null)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Department not found");
+    }
+
+    @Test
+    void rejectsMissingManager() {
+        givenDepartment();
+        when(employeeRepository.findById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.createEmployee(request("ana@example.com", 5L)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Manager must be an active employee");
+    }
+
+    @Test
+    void throwsNotFoundForUnknownEmployee() {
+        when(employeeRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.getEmployee(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Employee not found");
+    }
+}

@@ -41,6 +41,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, INVALID_JSON_MESSAGE, List.of());
     }
 
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException exception) {
+        return build(HttpStatus.BAD_REQUEST, exception.getMessage(),
+                List.of(new ApiError.FieldError(exception.getField(), exception.getMessage())));
+    }
+
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(NotFoundException exception) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage(), List.of());

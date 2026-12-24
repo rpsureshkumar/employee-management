@@ -1,0 +1,88 @@
+package com.company.ems.employee;
+
+import java.util.Locale;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.company.ems.department.Department;
+import com.company.ems.department.DepartmentRepository;
+import com.company.ems.error.ConflictException;
+import com.company.ems.error.InvalidRequestException;
+import com.company.ems.error.NotFoundException;
+
+@Service
+public class EmployeeService {
+
+    static final String NOT_FOUND_MESSAGE = "Employee not found";
+    static final String DUPLICATE_EMAIL_MESSAGE = "That email is already used";
+    static final String DEPARTMENT_NOT_FOUND_MESSAGE = "Department not found";
+    static final String INVALID_MANAGER_MESSAGE = "Manager must be an active employee";
+
+    private final EmployeeRepository employeeRepository;
+    private final DepartmentRepository departmentRepository;
+
+    public EmployeeService(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository) {
+        this.employeeRepository = employeeRepository;
+        this.departmentRepository = departmentRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public EmployeeResponse getEmployee(Long id) {
+        return employeeRepository.findById(id)
+                .map(EmployeeService::toResponse)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+    }
+
+    @Transactional
+    public EmployeeResponse createEmployee(EmployeeRequest request) {
+        // Stored lower case so the unique constraint treats Ana@ and ana@ as one address.
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (employeeRepository.existsByEmail(email)) {
+            throw new ConflictException(DUPLICATE_EMAIL_MESSAGE);
+        }
+        Department department = departmentRepository.findById(request.departmentId())
+                .orElseThrow(() -> new InvalidRequestException("departmentId", DEPARTMENT_NOT_FOUND_MESSAGE));
+        Employee manager = findActiveManager(request.managerId());
+
+        Employee employee = new Employee(request.firstName().trim(), request.lastName().trim(), email,
+                normalizePhone(request.phone()), request.jobTitle().trim(), department, manager,
+                request.hireDate(), request.salary());
+        return toResponse(saveOrConflict(employee));
+    }
+
+    private Employee findActiveManager(Long managerId) {
+        if (managerId == null) {
+            return null;
+        }
+        return employeeRepository.findById(managerId)
+                .filter(candidate -> candidate.getStatus() == EmployeeStatus.ACTIVE)
+                .orElseThrow(() -> new InvalidRequestException("managerId", INVALID_MANAGER_MESSAGE));
+    }
+
+    // The unique constraint is the backstop when two requests race past the check above.
+    private Employee saveOrConflict(Employee employee) {
+        try {
+            return employeeRepository.saveAndFlush(employee);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ConflictException(DUPLICATE_EMAIL_MESSAGE);
+        }
+    }
+
+    private static String normalizePhone(String phone) {
+        return phone == null ? null : phone.trim();
+    }
+
+    private static EmployeeResponse toResponse(Employee employee) {
+        Department department = employee.getDepartment();
+        Employee manager = employee.getManager();
+        EmployeeResponse.ManagerSummary managerSummary = manager == null ? null
+                : new EmployeeResponse.ManagerSummary(manager.getId(), manager.getFirstName(),
+                        manager.getLastName());
+        return new EmployeeResponse(employee.getId(), employee.getFirstName(), employee.getLastName(),
+                employee.getEmail(), employee.getPhone(), employee.getJobTitle(),
+                new EmployeeResponse.DepartmentSummary(department.getId(), department.getName()),
+                managerSummary, employee.getHireDate(), employee.getSalary(), employee.getStatus());
+    }
+}
