@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
@@ -21,12 +22,10 @@ export function DepartmentsPage() {
       <h1>Departments</h1>
       {loading && <LoadingState />}
       {error && <ErrorBanner message={error} />}
-      {data && departments.length === 0 && (
-        <div>
-          <p>No departments yet</p>
-          <button type="button">Add department</button>
-        </div>
-      )}
+      <p>
+        <Link to="/departments/new">Add department</Link>
+      </p>
+      {data && departments.length === 0 && <p>No departments yet</p>}
       {departments.length > 0 && (
         <div className="table-scroll">
           <table>
@@ -36,6 +35,7 @@ export function DepartmentsPage() {
                 <th scope="col">Name</th>
                 <th scope="col">Description</th>
                 <th scope="col">Employees</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -44,6 +44,11 @@ export function DepartmentsPage() {
                   <td>{department.name}</td>
                   <td>{department.description}</td>
                   <td>{department.employeeCount}</td>
+                  <td>
+                    <Link to={`/departments/${department.id}/edit`}>
+                      Edit<span className="visually-hidden"> {department.name}</span>
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
