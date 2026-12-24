@@ -259,6 +259,37 @@ class EmployeeApiTest {
     }
 
     @Test
+    void deactivatesActiveEmployeeAndKeepsReportsWithManager() throws Exception {
+        long managerId = createEmployee("boss@example.com", "");
+        long reportId = createEmployee("ana@example.com", ", \"managerId\": " + managerId);
+
+        mockMvc.perform(post("/api/employees/" + managerId + "/deactivate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(managerId))
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        mockMvc.perform(get("/api/employees/" + reportId))
+                .andExpect(jsonPath("$.manager.id").value(managerId));
+    }
+
+    @Test
+    void rejectsDeactivatingAnInactiveEmployee() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+        mockMvc.perform(post("/api/employees/" + id + "/deactivate")).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/employees/" + id + "/deactivate"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Employee is already inactive"));
+    }
+
+    @Test
+    void returnsNotFoundWhenDeactivatingUnknownEmployee() throws Exception {
+        mockMvc.perform(post("/api/employees/999/deactivate"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Employee not found"));
+    }
+
+    @Test
     void returnsNotFoundForUnknownEmployee() throws Exception {
         mockMvc.perform(get("/api/employees/999"))
                 .andExpect(status().isNotFound())

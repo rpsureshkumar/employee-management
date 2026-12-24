@@ -28,6 +28,11 @@ public class EmployeeController {
         return employeeService.getEmployee(id);
     }
 
+    @PostMapping("/{id}/deactivate")
+    public EmployeeResponse deactivateEmployee(@PathVariable Long id) {
+        return employeeService.deactivateEmployee(id);
+    }
+
     @PostMapping
     public ResponseEntity<EmployeeResponse> createEmployee(@Valid @RequestBody EmployeeRequest request) {
         EmployeeResponse created = employeeService.createEmployee(request);
