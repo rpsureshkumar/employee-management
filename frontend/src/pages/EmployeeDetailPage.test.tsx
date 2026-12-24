@@ -63,6 +63,76 @@ describe('EmployeeDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Mia Boss' })).toBeInTheDocument();
   });
 
+  describe('deactivating', () => {
+    const inactive = { ...employee5, status: 'INACTIVE' };
+
+    function stubDeactivate(deactivate: () => Response) {
+      const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url === '/api/employees/5/deactivate' && init?.method === 'POST') {
+          return Promise.resolve(deactivate());
+        }
+        return Promise.resolve(Response.json(employee5));
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows the Inactive badge and removes the button after confirming', async () => {
+      stubDeactivate(() => Response.json(inactive));
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      renderAt('/employees/5');
+      await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+      expect(confirm).toHaveBeenCalledWith('Deactivate Eve Worker?');
+      expect(await screen.findByText('Inactive')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    });
+
+    it('changes nothing when the confirmation is cancelled', async () => {
+      const fetchMock = stubDeactivate(() => Response.json(inactive));
+      vi.spyOn(window, 'confirm').mockReturnValue(false);
+      renderAt('/employees/5');
+      await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+      expect(screen.getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+      expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalledWith('/api/employees/5/deactivate', expect.anything());
+    });
+
+    it('shows the server message on 409 and reloads the status', async () => {
+      let reloaded = false;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+          if (init?.method === 'POST') {
+            reloaded = true;
+            return Promise.resolve(
+              Response.json({ status: 409, message: 'Employee is already inactive' }, { status: 409 }),
+            );
+          }
+          return Promise.resolve(Response.json(reloaded ? inactive : employee5));
+        }),
+      );
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      renderAt('/employees/5');
+      await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+      expect(await screen.findByText('Employee is already inactive')).toBeInTheDocument();
+      expect(await screen.findByText('Inactive')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    });
+
+    it('shows the Inactive badge in the list', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          Response.json({ items: [inactive], page: 0, totalItems: 1, totalPages: 1 }),
+        ),
+      );
+      renderAt('/employees');
+      expect(await screen.findByText('Inactive')).toBeInTheDocument();
+    });
+  });
+
   it('shows Employee not found with a link back to the list', async () => {
     stubApi();
     renderAt('/employees/999');

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
+import { StatusBadge } from '../components/StatusBadge';
 
 const DEFAULT_SORT = 'lastName,asc';
 const SEARCH_DELAY_MS = 300;
@@ -178,7 +179,9 @@ export function EmployeesPage() {
                     <td>{employee.jobTitle}</td>
                     <td>{employee.department?.name}</td>
                     <td>{employee.hireDate}</td>
-                    <td>{employee.status}</td>
+                    <td>
+                      <StatusBadge status={employee.status} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

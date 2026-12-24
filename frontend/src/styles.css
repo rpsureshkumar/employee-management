@@ -23,3 +23,5 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
 .clickable-row:hover { background: #f3f4f6; }
 .detail-list dt { font-weight: 600; }
 .detail-list dd { margin: 0 0 0.75rem; }
+.status-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.85rem; }
+.status-badge-inactive { background: #e5e7eb; color: #374151; border: 1px solid #9ca3af; }

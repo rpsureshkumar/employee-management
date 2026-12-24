@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { api, ApiError } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
+import { StatusBadge } from '../components/StatusBadge';
 
 interface EmployeeDetail {
   id: number;
@@ -20,7 +22,34 @@ interface EmployeeDetail {
 
 export function EmployeeDetailPage() {
   const { id } = useParams();
-  const { data, loading, error, status } = useApiQuery<EmployeeDetail>(`/employees/${id}`);
+  const { data: loaded, loading, error, status } = useApiQuery<EmployeeDetail>(`/employees/${id}`);
+  const [updated, setUpdated] = useState<EmployeeDetail | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUpdated(null);
+    setActionError(null);
+  }, [id]);
+
+  const data = updated ?? loaded;
+
+  async function deactivate(employee: EmployeeDetail) {
+    if (!window.confirm(`Deactivate ${employee.firstName} ${employee.lastName}?`)) return;
+    setActionError(null);
+    try {
+      setUpdated(await api.post<EmployeeDetail>(`/employees/${employee.id}/deactivate`, {}));
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      if (err instanceof ApiError && err.status === 409) {
+        // The employee was changed elsewhere: show their real status.
+        try {
+          setUpdated(await api.get<EmployeeDetail>(`/employees/${employee.id}`));
+        } catch {
+          // Keep the message; the status stays as last loaded.
+        }
+      }
+    }
+  }
 
   if (loading) return <LoadingState />;
 
@@ -60,7 +89,21 @@ export function EmployeeDetailPage() {
     <>
       <h1>
         {data.firstName} {data.lastName}
+        {data.status === 'INACTIVE' && (
+          <>
+            {' '}
+            <StatusBadge status={data.status} />
+          </>
+        )}
       </h1>
+      {actionError && <ErrorBanner message={actionError} />}
+      {data.status === 'ACTIVE' && (
+        <p>
+          <button type="button" onClick={() => void deactivate(data)}>
+            Deactivate
+          </button>
+        </p>
+      )}
       <dl className="detail-list">
         {fields.map(([label, value]) => (
           <div key={label}>
