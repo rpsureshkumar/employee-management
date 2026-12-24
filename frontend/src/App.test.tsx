@@ -39,6 +39,15 @@ describe('navigation', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/');
   });
 
+  it('shows the layout navigation on /departments', () => {
+    renderAt('/departments');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(nav).toHaveTextContent('Dashboard');
+    expect(nav).toHaveTextContent('Employees');
+    expect(nav).toHaveTextContent('Departments');
+    expect(screen.getByRole('heading', { name: 'Departments' })).toBeInTheDocument();
+  });
+
   it('shows Page not found with a link home for unknown URLs', async () => {
     const user = userEvent.setup();
     renderAt('/nope');
