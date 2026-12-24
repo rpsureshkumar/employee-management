@@ -2,6 +2,7 @@ package com.company.ems.employee;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -156,6 +157,105 @@ class EmployeeApiTest {
         postEmployee("{}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.length()").value(7));
+    }
+
+    private String updateBody(String email, String jobTitle, String status, String managerJson) {
+        return """
+                {"firstName": "Ana", "lastName": "Silva", "email": "%s", "jobTitle": "%s",
+                 "departmentId": %d, "hireDate": "2020-01-15", "salary": 52000.50,
+                 "status": "%s" %s}
+                """.formatted(email, jobTitle, departmentId, status, managerJson);
+    }
+
+    private ResultActions putEmployee(long id, String json) throws Exception {
+        return mockMvc.perform(put("/api/employees/" + id).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void updatesJobTitleAndShowsItOnGet() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+
+        putEmployee(id, updateBody("ana@example.com", "Controller", "ACTIVE", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobTitle").value("Controller"));
+
+        mockMvc.perform(get("/api/employees/" + id))
+                .andExpect(jsonPath("$.jobTitle").value("Controller"));
+    }
+
+    @Test
+    void savesUnchangedOwnEmailWithoutEmailError() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+
+        putEmployee(id, updateBody("Ana@Example.com", "Accountant", "ACTIVE", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ana@example.com"));
+    }
+
+    @Test
+    void rejectsEmailOfAnotherEmployeeOnUpdate() throws Exception {
+        createEmployee("boss@example.com", "");
+        long id = createEmployee("ana@example.com", "");
+
+        putEmployee(id, updateBody("boss@example.com", "Accountant", "ACTIVE", ""))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("That email is already used"));
+    }
+
+    @Test
+    void rejectsEmployeeAsOwnManager() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+
+        putEmployee(id, updateBody("ana@example.com", "Accountant", "ACTIVE", ", \"managerId\": " + id))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("An employee cannot be their own manager"));
+    }
+
+    @Test
+    void rejectsDirectReportAsManager() throws Exception {
+        long bossId = createEmployee("boss@example.com", "");
+        long reportId = createEmployee("ana@example.com", ", \"managerId\": " + bossId);
+
+        putEmployee(bossId, updateBody("boss@example.com", "Accountant", "ACTIVE", ", \"managerId\": " + reportId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This manager change would create a reporting loop"));
+    }
+
+    @Test
+    void rejectsIndirectReportAsManager() throws Exception {
+        long bossId = createEmployee("boss@example.com", "");
+        long middleId = createEmployee("mid@example.com", ", \"managerId\": " + bossId);
+        long reportId = createEmployee("ana@example.com", ", \"managerId\": " + middleId);
+
+        putEmployee(bossId, updateBody("boss@example.com", "Accountant", "ACTIVE", ", \"managerId\": " + reportId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This manager change would create a reporting loop"));
+    }
+
+    @Test
+    void allowsSettingStatusBackToActive() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+        jdbcTemplate.update("update employees set status = 'INACTIVE' where id = ?", id);
+
+        putEmployee(id, updateBody("ana@example.com", "Accountant", "ACTIVE", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void rejectsUpdateWithoutStatus() throws Exception {
+        long id = createEmployee("ana@example.com", "");
+
+        putEmployee(id, "{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[?(@.field=='status')].message").value("Status is required"));
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingUnknownEmployee() throws Exception {
+        putEmployee(999, updateBody("ana@example.com", "Accountant", "ACTIVE", ""))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Employee not found"));
     }
 
     @Test

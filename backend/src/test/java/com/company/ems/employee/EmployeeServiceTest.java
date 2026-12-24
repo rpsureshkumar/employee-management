@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.company.ems.department.Department;
 import com.company.ems.department.DepartmentRepository;
@@ -85,6 +86,75 @@ class EmployeeServiceTest {
         assertThatThrownBy(() -> employeeService.createEmployee(request("ana@example.com", 5L)))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Manager must be an active employee");
+    }
+
+    private EmployeeUpdateRequest updateRequest(String email, Long managerId, EmployeeStatus status) {
+        return new EmployeeUpdateRequest("Ana", "Silva", email, null, "Accountant", 1L, managerId,
+                LocalDate.of(2020, 1, 15), new BigDecimal("52000.50"), status);
+    }
+
+    private Employee employeeWithId(long id, Employee manager) {
+        Employee employee = new Employee("Ana", "Silva", "e" + id + "@example.com", null, "Accountant",
+                new Department("Finance", null), manager, LocalDate.of(2020, 1, 15), BigDecimal.TEN);
+        ReflectionTestUtils.setField(employee, "id", id);
+        when(employeeRepository.findById(id)).thenReturn(Optional.of(employee));
+        return employee;
+    }
+
+    @Test
+    void updatesEmployeeAndAppliesStatus() {
+        givenDepartment();
+        employeeWithId(5L, null);
+        when(employeeRepository.saveAndFlush(any(Employee.class))).thenAnswer(call -> call.getArgument(0));
+
+        EmployeeResponse response = employeeService.updateEmployee(5L,
+                updateRequest(" New@Example.com ", null, EmployeeStatus.INACTIVE));
+
+        assertThat(response.email()).isEqualTo("new@example.com");
+        assertThat(response.status()).isEqualTo(EmployeeStatus.INACTIVE);
+    }
+
+    @Test
+    void rejectsUpdateWithEmailOfAnotherEmployee() {
+        employeeWithId(5L, null);
+        when(employeeRepository.existsByEmailAndIdNot("ana@example.com", 5L)).thenReturn(true);
+
+        assertThatThrownBy(() -> employeeService.updateEmployee(5L,
+                updateRequest("ana@example.com", null, EmployeeStatus.ACTIVE)))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void rejectsOwnManagerOnUpdate() {
+        givenDepartment();
+        employeeWithId(5L, null);
+
+        assertThatThrownBy(() -> employeeService.updateEmployee(5L,
+                updateRequest("ana@example.com", 5L, EmployeeStatus.ACTIVE)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("An employee cannot be their own manager");
+    }
+
+    @Test
+    void rejectsIndirectReportingLoop() {
+        givenDepartment();
+        Employee boss = employeeWithId(5L, null);
+        Employee middle = employeeWithId(6L, boss);
+        employeeWithId(7L, middle);
+
+        assertThatThrownBy(() -> employeeService.updateEmployee(5L,
+                updateRequest("ana@example.com", 7L, EmployeeStatus.ACTIVE)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("This manager change would create a reporting loop");
+    }
+
+    @Test
+    void throwsNotFoundWhenUpdatingUnknownEmployee() {
+        when(employeeRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.updateEmployee(999L,
+                updateRequest("ana@example.com", null, EmployeeStatus.ACTIVE)))
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
