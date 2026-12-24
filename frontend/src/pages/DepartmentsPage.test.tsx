@@ -69,6 +69,16 @@ describe('DepartmentsPage', () => {
       expect(screen.getByText('Engineering')).toBeInTheDocument();
     });
 
+    it('keeps the row and sends no request when the confirm is cancelled', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(false);
+      stubApi(new Response(null, { status: 204 }));
+      render(<DepartmentsPage />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
+      expect(screen.getByText('Old Team')).toBeInTheDocument();
+      const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+      expect(calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    });
+
     it('disables Delete with a tooltip when the department has employees', async () => {
       stubApi(new Response(null, { status: 204 }));
       render(<DepartmentsPage />);
