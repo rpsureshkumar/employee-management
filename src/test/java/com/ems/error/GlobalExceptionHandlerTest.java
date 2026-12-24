@@ -24,11 +24,20 @@ class GlobalExceptionHandlerTest {
     record ProbeRequest(@NotBlank(message = "name is required") String name) {
     }
 
+    record TwoFieldRequest(
+            @NotBlank(message = "email is required") String email,
+            @NotBlank(message = "title is required") @jakarta.validation.constraints.Size(min = 3, message = "title is too short") String title) {
+    }
+
     @RestController
     static class ProbeController {
 
         @PostMapping("/probe")
         void validated(@Valid @RequestBody ProbeRequest request) {
+        }
+
+        @PostMapping("/probe/two")
+        void two(@Valid @RequestBody TwoFieldRequest request) {
         }
 
         @PostMapping("/probe/not-found")
@@ -85,6 +94,22 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("Something went wrong. Please try again."))
                 .andExpect(jsonPath("$.trace").doesNotExist())
                 .andExpect(jsonPath("$.exception").doesNotExist());
+    }
+
+    @Test
+    void severalInvalidFieldsReturnOneEntryEach() throws Exception {
+        mockMvc.perform(post("/probe/two").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"\",\"title\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.length()").value(2))
+                .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder("email", "title")));
+    }
+
+    @Test
+    void unexpectedExceptionBodyDoesNotLeakExceptionText() throws Exception {
+        String body = mockMvc.perform(post("/probe/boom")).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertFalse(body.contains("database password"));
+        org.junit.jupiter.api.Assertions.assertFalse(body.contains("IllegalStateException"));
+        org.junit.jupiter.api.Assertions.assertFalse(body.contains("at com.ems"));
     }
 
     @Test
