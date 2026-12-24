@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ public class EmployeeService {
     static final String NEGATIVE_PAGE_MESSAGE = "Page must be 0 or more";
     static final String UNKNOWN_SORT_FIELD_MESSAGE = "Unknown sort field: ";
     static final String INVALID_SORT_DIRECTION_MESSAGE = "Sort direction must be asc or desc";
+    static final String INVALID_STATUS_MESSAGE = "Status must be active or inactive";
 
     // Public sort names mapped to entity properties, so clients never see the entity layout.
     private static final Map<String, String> SORT_PROPERTIES = Map.of(
@@ -55,13 +57,29 @@ public class EmployeeService {
     }
 
     @Transactional(readOnly = true)
-    public EmployeePageResponse listEmployees(int page, String sort) {
+    public EmployeePageResponse listEmployees(int page, String sort, String search, Long departmentId,
+            String status) {
         if (page < 0) {
             throw new InvalidRequestException("page", NEGATIVE_PAGE_MESSAGE);
         }
-        Page<Employee> result = employeeRepository.findAll(PageRequest.of(page, PAGE_SIZE, parseSort(sort)));
+        Specification<Employee> filters = EmployeeSpecifications.matchesSearch(search)
+                .and(EmployeeSpecifications.inDepartment(departmentId))
+                .and(EmployeeSpecifications.hasStatus(parseStatus(status)));
+        Page<Employee> result = employeeRepository.findAll(filters,
+                PageRequest.of(page, PAGE_SIZE, parseSort(sort)));
         return new EmployeePageResponse(result.getContent().stream().map(EmployeeService::toResponse).toList(),
                 page, result.getTotalElements(), result.getTotalPages());
+    }
+
+    private static EmployeeStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return EmployeeStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidRequestException("status", INVALID_STATUS_MESSAGE);
+        }
     }
 
     private static Sort parseSort(String sort) {

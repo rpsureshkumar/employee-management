@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -44,28 +45,49 @@ class EmployeeServiceTest {
 
     @Test
     void listsEmployeesWithTwentyPerPageSortedByDepartmentNameThenId() {
-        when(employeeRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(employeeRepository.findAll(anySpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        employeeService.listEmployees(2, "departmentName,desc");
+        employeeService.listEmployees(2, "departmentName,desc", null, null, null);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(employeeRepository).findAll(captor.capture());
+        verify(employeeRepository).findAll(anySpecification(), captor.capture());
         assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
         assertThat(captor.getValue().getPageSize()).isEqualTo(20);
         assertThat(captor.getValue().getSort())
                 .isEqualTo(Sort.by(Sort.Order.desc("department.name"), Sort.Order.asc("id")));
     }
 
+    @SuppressWarnings("unchecked")
+    private static Specification<Employee> anySpecification() {
+        return any(Specification.class);
+    }
+
+    @Test
+    void rejectsStatusThatIsNeitherActiveNorInactive() {
+        assertThatThrownBy(() -> employeeService.listEmployees(0, "lastName,asc", null, null, "PAUSED"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Status must be active or inactive");
+    }
+
+    @Test
+    void acceptsStatusInAnyLetterCaseAndBlankSearch() {
+        when(employeeRepository.findAll(anySpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        EmployeePageResponse response = employeeService.listEmployees(0, "lastName,asc", "   ", 2L, "inactive");
+
+        assertThat(response.items()).isEmpty();
+    }
+
     @Test
     void rejectsNegativePage() {
-        assertThatThrownBy(() -> employeeService.listEmployees(-1, "lastName,asc"))
+        assertThatThrownBy(() -> employeeService.listEmployees(-1, "lastName,asc", null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Page must be 0 or more");
     }
 
     @Test
     void rejectsUnknownSortField() {
-        assertThatThrownBy(() -> employeeService.listEmployees(0, "foo,asc"))
+        assertThatThrownBy(() -> employeeService.listEmployees(0, "foo,asc", null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Unknown sort field: foo");
     }
