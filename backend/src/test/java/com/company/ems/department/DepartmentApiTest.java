@@ -1,0 +1,147 @@
+package com.company.ems.department;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class DepartmentApiTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    @AfterEach
+    // The in-memory database is shared with other test classes, so leave it empty.
+    void emptyTables() {
+        jdbcTemplate.update("delete from employees");
+        jdbcTemplate.update("delete from departments");
+    }
+
+    private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder,
+            String body) throws Exception {
+        return mockMvc.perform(builder.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private long createDepartment(String json) throws Exception {
+        String location = send(post("/api/departments"), json).andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+    }
+
+    @Test
+    void createsDepartmentAndListsIt() throws Exception {
+        send(post("/api/departments"), "{\"name\": \"Finance\"}")
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.name").value("Finance"));
+
+        mockMvc.perform(get("/api/departments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Finance"))
+                .andExpect(jsonPath("$[0].employeeCount").value(0));
+    }
+
+    @Test
+    void rejectsDuplicateNameIgnoringCaseAndOuterSpaces() throws Exception {
+        createDepartment("{\"name\": \"Finance\"}");
+
+        send(post("/api/departments"), "{\"name\": \" finance \"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A department with that name already exists"));
+    }
+
+    @Test
+    void rejectsBlankName() throws Exception {
+        send(post("/api/departments"), "{\"name\": \"   \"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+                .andExpect(jsonPath("$.fieldErrors[0].message").value("Department name is required"));
+    }
+
+    @Test
+    void rejectsTooLongNameAndDescription() throws Exception {
+        send(post("/api/departments"),
+                "{\"name\": \"" + "a".repeat(101) + "\", \"description\": \"" + "b".repeat(501) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.length()").value(2));
+    }
+
+    @Test
+    void returnsNotFoundForMissingDepartment() throws Exception {
+        mockMvc.perform(get("/api/departments/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Department not found"));
+        send(put("/api/departments/999"), "{\"name\": \"Ops\"}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Department not found"));
+    }
+
+    @Test
+    void getsDepartmentById() throws Exception {
+        long id = createDepartment("{\"name\": \"Legal\", \"description\": \"Contracts\"}");
+
+        mockMvc.perform(get("/api/departments/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Legal"))
+                .andExpect(jsonPath("$.description").value("Contracts"));
+    }
+
+    @Test
+    void renamesDepartmentAndAllowsKeepingOwnName() throws Exception {
+        long id = createDepartment("{\"name\": \"Legal\"}");
+
+        send(put("/api/departments/" + id), "{\"name\": \" LEGAL \", \"description\": \"Contracts\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("LEGAL"))
+                .andExpect(jsonPath("$.description").value("Contracts"));
+    }
+
+    @Test
+    void rejectsRenameToAnotherDepartmentsName() throws Exception {
+        createDepartment("{\"name\": \"Finance\"}");
+        long legalId = createDepartment("{\"name\": \"Legal\"}");
+
+        send(put("/api/departments/" + legalId), "{\"name\": \"finance\"}")
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void listsSortedByNameWithEmployeeCount() throws Exception {
+        createDepartment("{\"name\": \"Sales\"}");
+        long engineeringId = createDepartment("{\"name\": \"engineering\"}");
+        jdbcTemplate.update("""
+                insert into employees (first_name, last_name, email, job_title, department_id, hire_date, salary)
+                values ('Ada', 'Lovelace', 'ada@example.com', 'Engineer', ?, date '2024-01-01', 1000)
+                """, engineeringId);
+
+        mockMvc.perform(get("/api/departments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("engineering"))
+                .andExpect(jsonPath("$[0].employeeCount").value(1))
+                .andExpect(jsonPath("$[1].name").value("Sales"))
+                .andExpect(jsonPath("$[1].employeeCount").value(0));
+    }
+}
