@@ -2,9 +2,13 @@ package com.company.ems.employee;
 
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,12 +30,53 @@ public class EmployeeService {
     static final String OWN_MANAGER_MESSAGE = "An employee cannot be their own manager";
     static final String REPORTING_LOOP_MESSAGE = "This manager change would create a reporting loop";
 
+    static final String DEFAULT_SORT = "lastName,asc";
+    static final int PAGE_SIZE = 20;
+    static final String NEGATIVE_PAGE_MESSAGE = "Page must be 0 or more";
+    static final String UNKNOWN_SORT_FIELD_MESSAGE = "Unknown sort field: ";
+    static final String INVALID_SORT_DIRECTION_MESSAGE = "Sort direction must be asc or desc";
+
+    // Public sort names mapped to entity properties, so clients never see the entity layout.
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "firstName", "firstName",
+            "lastName", "lastName",
+            "email", "email",
+            "jobTitle", "jobTitle",
+            "departmentName", "department.name",
+            "hireDate", "hireDate",
+            "status", "status");
+
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
 
     public EmployeeService(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public EmployeePageResponse listEmployees(int page, String sort) {
+        if (page < 0) {
+            throw new InvalidRequestException("page", NEGATIVE_PAGE_MESSAGE);
+        }
+        Page<Employee> result = employeeRepository.findAll(PageRequest.of(page, PAGE_SIZE, parseSort(sort)));
+        return new EmployeePageResponse(result.getContent().stream().map(EmployeeService::toResponse).toList(),
+                page, result.getTotalElements(), result.getTotalPages());
+    }
+
+    private static Sort parseSort(String sort) {
+        String[] parts = sort.split(",", -1);
+        String fieldName = parts[0].trim();
+        String property = SORT_PROPERTIES.get(fieldName);
+        if (property == null || parts.length > 2) {
+            throw new InvalidRequestException("sort", UNKNOWN_SORT_FIELD_MESSAGE + fieldName);
+        }
+        String direction = parts.length == 2 ? parts[1].trim().toLowerCase(Locale.ROOT) : "asc";
+        if (!direction.equals("asc") && !direction.equals("desc")) {
+            throw new InvalidRequestException("sort", INVALID_SORT_DIRECTION_MESSAGE);
+        }
+        // The id tie-break keeps pages stable when many rows share the sorted value.
+        return Sort.by(Sort.Direction.fromString(direction), property).and(Sort.by(Sort.Direction.ASC, "id"));
     }
 
     @Transactional(readOnly = true)
