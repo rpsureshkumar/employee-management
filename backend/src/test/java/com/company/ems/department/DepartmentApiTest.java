@@ -1,5 +1,6 @@
 package com.company.ems.department;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -126,6 +127,53 @@ class DepartmentApiTest {
 
         send(put("/api/departments/" + legalId), "{\"name\": \"finance\"}")
                 .andExpect(status().isConflict());
+    }
+
+    private void insertEmployee(long departmentId, String email, String status) {
+        jdbcTemplate.update("""
+                insert into employees (first_name, last_name, email, job_title, department_id, hire_date, salary, status)
+                values ('Test', 'Person', ?, 'Engineer', ?, date '2024-01-01', 1000, ?)
+                """, email, departmentId, status);
+    }
+
+    @Test
+    void deletesEmptyDepartmentAndRemovesItFromList() throws Exception {
+        long id = createDepartment("{\"name\": \"Old Team\"}");
+
+        mockMvc.perform(delete("/api/departments/" + id)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/departments"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void refusesToDeleteDepartmentWithEmployees() throws Exception {
+        long id = createDepartment("{\"name\": \"Engineering\"}");
+        insertEmployee(id, "a@example.com", "ACTIVE");
+        insertEmployee(id, "b@example.com", "ACTIVE");
+        insertEmployee(id, "c@example.com", "INACTIVE");
+
+        mockMvc.perform(delete("/api/departments/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("This department still has employees and cannot be deleted"));
+
+        mockMvc.perform(get("/api/departments/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
+    void refusesToDeleteDepartmentWithOnlyInactiveEmployees() throws Exception {
+        long id = createDepartment("{\"name\": \"Archive\"}");
+        insertEmployee(id, "gone@example.com", "INACTIVE");
+
+        mockMvc.perform(delete("/api/departments/" + id)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void deleteReportsNotFoundForMissingDepartment() throws Exception {
+        mockMvc.perform(delete("/api/departments/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Department not found"));
     }
 
     @Test

@@ -3,7 +3,9 @@ package com.company.ems.department;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +75,51 @@ class DepartmentServiceTest {
 
         assertThatThrownBy(() -> service.updateDepartment(1L, new DepartmentRequest("Finance", null)))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    private DepartmentRepository.DepartmentSummary summaryWithEmployees(long employeeCount) {
+        DepartmentRepository.DepartmentSummary summary = mock(DepartmentRepository.DepartmentSummary.class);
+        when(summary.getEmployeeCount()).thenReturn(employeeCount);
+        return summary;
+    }
+
+    @Test
+    void deleteRemovesDepartmentWithoutEmployees() {
+        DepartmentRepository.DepartmentSummary summary = summaryWithEmployees(0);
+        when(repository.findSummaryById(1L)).thenReturn(Optional.of(summary));
+
+        service.deleteDepartment(1L);
+
+        verify(repository).deleteById(1L);
+    }
+
+    @Test
+    void deleteReportsConflictWhenDepartmentHasEmployees() {
+        DepartmentRepository.DepartmentSummary summary = summaryWithEmployees(3);
+        when(repository.findSummaryById(1L)).thenReturn(Optional.of(summary));
+
+        assertThatThrownBy(() -> service.deleteDepartment(1L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("This department still has employees and cannot be deleted");
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    void deleteReportsNotFoundForUnknownId() {
+        when(repository.findSummaryById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.deleteDepartment(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Department not found");
+    }
+
+    @Test
+    void deleteMapsForeignKeyViolationToConflict() {
+        DepartmentRepository.DepartmentSummary summary = summaryWithEmployees(0);
+        when(repository.findSummaryById(1L)).thenReturn(Optional.of(summary));
+        doThrow(new DataIntegrityViolationException("fk")).when(repository).flush();
+
+        assertThatThrownBy(() -> service.deleteDepartment(1L)).isInstanceOf(ConflictException.class);
     }
 
     @Test
