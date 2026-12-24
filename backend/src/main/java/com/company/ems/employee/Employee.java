@@ -94,6 +94,10 @@ public class Employee {
         updatedAt = Instant.now();
     }
 
+    public void deactivate() {
+        this.status = EmployeeStatus.INACTIVE;
+    }
+
     public Long getId() {
         return id;
     }
