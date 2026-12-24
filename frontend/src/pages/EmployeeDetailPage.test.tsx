@@ -121,6 +121,13 @@ describe('EmployeeDetailPage', () => {
       expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
     });
 
+    it('shows the badge and no Deactivate button for an already inactive employee', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(inactive)));
+      renderAt('/employees/5');
+      expect(await screen.findByText('Inactive')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    });
+
     it('shows the Inactive badge in the list', async () => {
       vi.stubGlobal(
         'fetch',
