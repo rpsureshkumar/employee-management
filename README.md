@@ -13,7 +13,7 @@ Install these first:
 | Node.js | current LTS (with npm) | `node -v` |
 | Docker | Docker Desktop or Docker Engine, with Compose | `docker compose version` |
 
-Docker must be running. It is used for the database and for the backend tests.
+Docker must be running. It is used for the database and for the PostgreSQL backend tests.
 
 ## Default ports
 
@@ -58,7 +58,7 @@ To stop: press `Ctrl+C` in the backend and frontend terminals, then run `docker 
 
 ## Run the tests
 
-Docker must be running. The backend tests start their own temporary PostgreSQL, so you do not need step 1 for them.
+You do not need step 1 for the tests. Most backend tests use an in-memory database. The PostgreSQL migration tests start their own temporary PostgreSQL in Docker, and they are skipped when Docker is not running.
 
 - Backend: `mvn -f backend/pom.xml test`
 - Frontend: `npm --prefix frontend test`
@@ -92,14 +92,14 @@ Another program uses that port.
 - Find it on Windows: `netstat -ano | findstr :8080`. On macOS or Linux: `lsof -i :8080`.
 - Stop that program, or stop an older copy of this app.
 - For 5432, a local PostgreSQL service is often the cause. Stop it, or the app will talk to the wrong database.
-- For the backend, you can pick another port with `--server.port=8081`. The frontend proxy then needs the same port in `frontend/vite.config.ts`.
+- For the backend, you can pick another port by adding `-Dspring-boot.run.arguments=--server.port=8081` to the command in step 2. The frontend proxy then needs the same port in `frontend/vite.config.ts`.
 - For the frontend, Vite prints the new port if 5173 is busy. Use the URL it shows.
 
 **The dashboard is empty or shows an error.**
 Check that the backend runs with the `dev` profile. Without it the sample data is not loaded. Stop the backend and start it again with the command in step 2.
 
-**Backend tests fail because Docker cannot be found.**
-Start Docker and run the tests again.
+**The backend test report shows `PostgresMigrationTest` as skipped.**
+Docker was not running or could not be found. Start Docker and run the tests again so the migrations are also checked against real PostgreSQL.
 
 **`java -version` shows a version other than 21.**
 Install JDK 21 and make sure `JAVA_HOME` points to it.
