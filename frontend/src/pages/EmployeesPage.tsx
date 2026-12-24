@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
@@ -41,6 +41,7 @@ const COLUMNS = [
 
 export function EmployeesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const sort = searchParams.get('sort') ?? DEFAULT_SORT;
   const [sortField, sortDirection] = sort.split(',');
   // The URL shows 1-based pages; the API counts from 0.
@@ -163,9 +164,15 @@ export function EmployeesPage() {
               </thead>
               <tbody>
                 {data.items.map((employee) => (
-                  <tr key={employee.id}>
+                  <tr
+                    key={employee.id}
+                    className="clickable-row"
+                    onClick={() => navigate(`/employees/${employee.id}`)}
+                  >
                     <td>
-                      {employee.firstName} {employee.lastName}
+                      <Link to={`/employees/${employee.id}`} onClick={(e) => e.stopPropagation()}>
+                        {employee.firstName} {employee.lastName}
+                      </Link>
                     </td>
                     <td>{employee.email}</td>
                     <td>{employee.jobTitle}</td>
