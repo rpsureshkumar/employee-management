@@ -94,6 +94,21 @@ public class Employee {
         updatedAt = Instant.now();
     }
 
+    public void update(String firstName, String lastName, String email, String phone, String jobTitle,
+            Department department, Employee manager, LocalDate hireDate, BigDecimal salary,
+            EmployeeStatus status) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.phone = phone;
+        this.jobTitle = jobTitle;
+        this.department = department;
+        this.manager = manager;
+        this.hireDate = hireDate;
+        this.salary = salary;
+        this.status = status;
+    }
+
     public Long getId() {
         return id;
     }

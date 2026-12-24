@@ -1,6 +1,8 @@
 package com.company.ems.employee;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,9 @@ public class EmployeeService {
     static final String DUPLICATE_EMAIL_MESSAGE = "That email is already used";
     static final String DEPARTMENT_NOT_FOUND_MESSAGE = "Department not found";
     static final String INVALID_MANAGER_MESSAGE = "Manager must be an active employee";
+
+    static final String OWN_MANAGER_MESSAGE = "An employee cannot be their own manager";
+    static final String REPORTING_LOOP_MESSAGE = "This manager change would create a reporting loop";
 
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
@@ -50,6 +55,53 @@ public class EmployeeService {
                 normalizePhone(request.phone()), request.jobTitle().trim(), department, manager,
                 request.hireDate(), request.salary());
         return toResponse(saveOrConflict(employee));
+    }
+
+    @Transactional
+    public EmployeeResponse updateEmployee(Long id, EmployeeUpdateRequest request) {
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        // The employee's own record is excluded so resending an unchanged email is not a duplicate.
+        if (employeeRepository.existsByEmailAndIdNot(email, id)) {
+            throw new ConflictException(DUPLICATE_EMAIL_MESSAGE);
+        }
+        Department department = departmentRepository.findById(request.departmentId())
+                .orElseThrow(() -> new InvalidRequestException("departmentId", DEPARTMENT_NOT_FOUND_MESSAGE));
+        Employee manager = resolveManagerForUpdate(employee, request.managerId());
+
+        employee.update(request.firstName().trim(), request.lastName().trim(), email,
+                normalizePhone(request.phone()), request.jobTitle().trim(), department, manager,
+                request.hireDate(), request.salary(), request.status());
+        return toResponse(saveOrConflict(employee));
+    }
+
+    private Employee resolveManagerForUpdate(Employee employee, Long managerId) {
+        if (managerId == null) {
+            return null;
+        }
+        if (managerId.equals(employee.getId())) {
+            throw new InvalidRequestException("managerId", OWN_MANAGER_MESSAGE);
+        }
+        Employee current = employee.getManager();
+        // Keeping the existing manager stays allowed even if that manager has since become inactive.
+        Employee manager = current != null && managerId.equals(current.getId())
+                ? current : findActiveManager(managerId);
+        rejectReportingLoop(employee, manager);
+        return manager;
+    }
+
+    private void rejectReportingLoop(Employee employee, Employee newManager) {
+        Set<Long> visited = new HashSet<>();
+        for (Employee ancestor = newManager; ancestor != null; ancestor = ancestor.getManager()) {
+            if (ancestor.getId().equals(employee.getId())) {
+                throw new InvalidRequestException("managerId", REPORTING_LOOP_MESSAGE);
+            }
+            // Guards against an already-corrupt chain looping forever.
+            if (!visited.add(ancestor.getId())) {
+                return;
+            }
+        }
     }
 
     private Employee findActiveManager(Long managerId) {
