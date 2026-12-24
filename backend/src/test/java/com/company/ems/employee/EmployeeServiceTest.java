@@ -10,9 +10,14 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -35,6 +40,34 @@ class EmployeeServiceTest {
 
     private void givenDepartment() {
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(new Department("Finance", null)));
+    }
+
+    @Test
+    void listsEmployeesWithTwentyPerPageSortedByDepartmentNameThenId() {
+        when(employeeRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        employeeService.listEmployees(2, "departmentName,desc");
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(employeeRepository).findAll(captor.capture());
+        assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(captor.getValue().getPageSize()).isEqualTo(20);
+        assertThat(captor.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Order.desc("department.name"), Sort.Order.asc("id")));
+    }
+
+    @Test
+    void rejectsNegativePage() {
+        assertThatThrownBy(() -> employeeService.listEmployees(-1, "lastName,asc"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Page must be 0 or more");
+    }
+
+    @Test
+    void rejectsUnknownSortField() {
+        assertThatThrownBy(() -> employeeService.listEmployees(0, "foo,asc"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Unknown sort field: foo");
     }
 
     @Test

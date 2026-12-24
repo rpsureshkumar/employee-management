@@ -264,4 +264,88 @@ class EmployeeApiTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Employee not found"));
     }
+
+    private void insertEmployee(String lastName, String hireDate) {
+        jdbcTemplate.update("""
+                insert into employees (first_name, last_name, email, job_title, department_id, hire_date, salary,
+                                       status, created_at, updated_at)
+                values ('Ana', ?, ?, 'Accountant', ?, ?::date, 1000, 'ACTIVE', now(), now())
+                """, lastName, lastName.toLowerCase() + "@example.com", departmentId, hireDate);
+    }
+
+    @Test
+    void returnsRemainingFiveEmployeesOnThirdPageOfFortyFive() throws Exception {
+        for (int number = 0; number < 45; number++) {
+            insertEmployee("Last%02d".formatted(number), "2020-01-15");
+        }
+
+        mockMvc.perform(get("/api/employees").param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.totalItems").value(45))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.items[0].lastName").value("Last40"));
+    }
+
+    @Test
+    void sortsByHireDateNewestFirst() throws Exception {
+        insertEmployee("Old", "2015-03-01");
+        insertEmployee("New", "2024-06-10");
+        insertEmployee("Middle", "2020-01-15");
+
+        mockMvc.perform(get("/api/employees").param("sort", "hireDate,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].lastName").value("New"))
+                .andExpect(jsonPath("$.items[2].lastName").value("Old"));
+    }
+
+    @Test
+    void sortsByDepartmentName() throws Exception {
+        insertEmployee("Silva", "2020-01-15");
+
+        mockMvc.perform(get("/api/employees").param("sort", "departmentName,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].department.name").value("Finance"));
+    }
+
+    @Test
+    void defaultsToLastNameAscending() throws Exception {
+        insertEmployee("Zed", "2020-01-15");
+        insertEmployee("Abel", "2020-01-15");
+
+        mockMvc.perform(get("/api/employees"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].lastName").value("Abel"));
+    }
+
+    @Test
+    void returnsEmptyPageWhenNoEmployees() throws Exception {
+        mockMvc.perform(get("/api/employees"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.totalItems").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @Test
+    void rejectsUnknownSortField() throws Exception {
+        mockMvc.perform(get("/api/employees").param("sort", "foo,asc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown sort field: foo"));
+    }
+
+    @Test
+    void rejectsNegativePage() throws Exception {
+        mockMvc.perform(get("/api/employees").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Page must be 0 or more"));
+    }
+
+    @Test
+    void rejectsUnknownSortDirection() throws Exception {
+        mockMvc.perform(get("/api/employees").param("sort", "lastName,sideways"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Sort direction must be asc or desc"));
+    }
 }
