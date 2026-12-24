@@ -1,4 +1,4 @@
-package com.ems.error;
+package com.company.ems.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -109,7 +109,7 @@ class GlobalExceptionHandlerTest {
         String body = mockMvc.perform(post("/probe/boom")).andReturn().getResponse().getContentAsString();
         org.junit.jupiter.api.Assertions.assertFalse(body.contains("database password"));
         org.junit.jupiter.api.Assertions.assertFalse(body.contains("IllegalStateException"));
-        org.junit.jupiter.api.Assertions.assertFalse(body.contains("at com.ems"));
+        org.junit.jupiter.api.Assertions.assertFalse(body.contains("at com.company.ems"));
     }
 
     @Test
