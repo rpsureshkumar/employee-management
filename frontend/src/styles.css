@@ -17,3 +17,5 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
 .tile-label { color: #4b5563; }
 .bar-cell { width: 50%; }
 .bar { background: #2563eb; height: 1rem; border-radius: 2px; }
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.filters label { display: flex; flex-direction: column; gap: 0.25rem; min-width: 10rem; flex: 1 1 10rem; }

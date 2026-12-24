@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,8 +42,15 @@ function pageOf(count: number, totalItems: number, page = 0) {
   };
 }
 
+const departments = [
+  { id: 1, name: 'Engineering' },
+  { id: 2, name: 'Finance' },
+];
+
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(response.clone()));
+  const fetchMock = vi.fn().mockImplementation((url: string) =>
+    Promise.resolve(url.startsWith('/api/departments') ? Response.json(departments) : response.clone()),
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -115,5 +122,45 @@ describe('EmployeesPage', () => {
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('Server exploded');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('searches after a 300 ms pause and goes back to page 1', async () => {
+    const fetchMock = stubFetch(Response.json(pageOf(1, 1)));
+    renderPage('/employees?page=2&sort=lastName,asc');
+    await screen.findByRole('table');
+    await userEvent.type(screen.getByLabelText('Search'), 'silva');
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('search=silva'), expect.anything());
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/employees?page=0&sort=lastName%2Casc&search=silva',
+        expect.anything(),
+      ),
+    );
+    const query = new URLSearchParams(screen.getByLabelText('location').textContent ?? '');
+    expect(query.get('search')).toBe('silva');
+    expect(query.get('page')).toBeNull();
+  });
+
+  it('filters by department and status and keeps them in the URL', async () => {
+    const fetchMock = stubFetch(Response.json(pageOf(1, 1)));
+    renderPage();
+    await screen.findByRole('option', { name: 'Finance' });
+    await userEvent.selectOptions(screen.getByLabelText('Department'), 'Finance');
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'Inactive');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/employees?page=0&sort=lastName%2Casc&departmentId=2&status=INACTIVE',
+        expect.anything(),
+      ),
+    );
+    expect(screen.getByLabelText('location')).toHaveTextContent('departmentId=2');
+  });
+
+  it('shows a no-match message and a Clear filters link when the search finds nobody', async () => {
+    stubFetch(Response.json(pageOf(0, 0)));
+    renderPage('/employees?search=zzz');
+    expect(await screen.findByText('No employees match your search')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/employees');
+    expect(screen.queryByText('No employees yet')).not.toBeInTheDocument();
   });
 });
