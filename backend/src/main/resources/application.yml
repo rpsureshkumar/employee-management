@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: ems-backend
+  datasource:
+    url: ${EMS_DB_URL:jdbc:postgresql://localhost:5432/ems}
+    username: ${EMS_DB_USER:ems}
+    password: ${EMS_DB_PASSWORD:ems_dev_password}
+    hikari:
+      # Fail fast instead of hanging when the database is unreachable.
+      connection-timeout: 5000
+      initialization-fail-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
