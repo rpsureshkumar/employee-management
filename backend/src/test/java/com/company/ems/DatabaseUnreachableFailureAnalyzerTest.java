@@ -3,6 +3,7 @@ package com.company.ems;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.company.ems.config.DatabaseUnreachableFailureAnalyzer;
+import com.company.ems.config.DatabaseUrlRecorder;
 import com.zaxxer.hikari.pool.HikariPool.PoolInitializationException;
 import java.net.ConnectException;
 import java.sql.SQLException;
@@ -15,9 +16,9 @@ class DatabaseUnreachableFailureAnalyzerTest {
     private static final String URL = "jdbc:postgresql://nohost:5432/ems";
 
     private DatabaseUnreachableFailureAnalyzer analyzerWithUrl() {
-        DatabaseUnreachableFailureAnalyzer analyzer = new DatabaseUnreachableFailureAnalyzer();
-        analyzer.setEnvironment(new MockEnvironment().withProperty("spring.datasource.url", URL));
-        return analyzer;
+        new DatabaseUrlRecorder().postProcessEnvironment(
+                new MockEnvironment().withProperty("spring.datasource.url", URL), null);
+        return new DatabaseUnreachableFailureAnalyzer();
     }
 
     @Test

@@ -21,6 +21,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class PostgresMigrationTest {
 
+    // EmsApplication.main sets UTC; the test context does not run main, and PostgreSQL rejects
+    // legacy zone names such as "Asia/Calcutta".
+    static {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+    }
+
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");

@@ -14,6 +14,8 @@
   <name>ems-backend</name>
   <properties>
     <java.version>21</java.version>
+    <!-- Newer than Boot's managed version: older docker-java is rejected by recent Docker Desktop. -->
+    <testcontainers.version>1.21.4</testcontainers.version>
   </properties>
   <dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
