@@ -1,4 +1,4 @@
-package com.ems.error;
+package com.company.ems.error;
 
 public class NotFoundException extends RuntimeException {
 
