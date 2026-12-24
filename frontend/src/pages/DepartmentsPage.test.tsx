@@ -1,9 +1,18 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DepartmentsPage } from './DepartmentsPage';
 
 afterEach(() => vi.unstubAllGlobals());
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <DepartmentsPage />
+    </MemoryRouter>,
+  );
+}
 
 function stubFetch(response: Response) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
@@ -18,7 +27,7 @@ describe('DepartmentsPage', () => {
         { id: 3, name: 'HR', description: null, employeeCount: 0 },
       ]),
     );
-    render(<DepartmentsPage />);
+    renderPage();
     await screen.findByRole('table');
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
@@ -31,15 +40,18 @@ describe('DepartmentsPage', () => {
 
   it('shows an empty message and an Add department button when there are none', async () => {
     stubFetch(Response.json([]));
-    render(<DepartmentsPage />);
+    renderPage();
     expect(await screen.findByText('No departments yet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add department' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add department' })).toHaveAttribute(
+      'href',
+      '/departments/new',
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('shows the error banner and no table when the API fails', async () => {
     stubFetch(Response.json({ status: 500, message: 'Server exploded' }, { status: 500 }));
-    render(<DepartmentsPage />);
+    renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('Server exploded');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
@@ -62,26 +74,28 @@ describe('DepartmentsPage', () => {
     it('removes the row after confirming delete of an empty department', async () => {
       const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
       stubApi(new Response(null, { status: 204 }));
-      render(<DepartmentsPage />);
+      renderPage();
       await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
       expect(confirm).toHaveBeenCalledWith('Delete Old Team?');
-      await waitFor(() => expect(screen.queryByText('Old Team')).not.toBeInTheDocument());
-      expect(screen.getByText('Engineering')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('cell', { name: 'Old Team' })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('cell', { name: 'Engineering' })).toBeInTheDocument();
     });
 
     it('keeps the row and sends no request when the confirm is cancelled', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(false);
       stubApi(new Response(null, { status: 204 }));
-      render(<DepartmentsPage />);
+      renderPage();
       await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
-      expect(screen.getByText('Old Team')).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: 'Old Team' })).toBeInTheDocument();
       const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
       expect(calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
     });
 
     it('disables Delete with a tooltip when the department has employees', async () => {
       stubApi(new Response(null, { status: 204 }));
-      render(<DepartmentsPage />);
+      renderPage();
       const button = await screen.findByRole('button', { name: 'Delete Engineering' });
       expect(button).toBeDisabled();
       expect(screen.getByTitle('Move its employees first')).toContainElement(button);
@@ -90,12 +104,12 @@ describe('DepartmentsPage', () => {
     it('shows a message and keeps the row when the server answers 409', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       stubApi(Response.json({ status: 409, message: 'conflict' }, { status: 409 }));
-      render(<DepartmentsPage />);
+      renderPage();
       await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'This department still has employees and cannot be deleted',
       );
-      expect(screen.getByText('Old Team')).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: 'Old Team' })).toBeInTheDocument();
     });
   });
 });

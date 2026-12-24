@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -48,12 +49,10 @@ export function DepartmentsPage() {
       {loading && <LoadingState />}
       {error && <ErrorBanner message={error} />}
       {deleteError && <ErrorBanner message={deleteError} />}
-      {data && departments.length === 0 && (
-        <div>
-          <p>No departments yet</p>
-          <button type="button">Add department</button>
-        </div>
-      )}
+      <p>
+        <Link to="/departments/new">Add department</Link>
+      </p>
+      {data && departments.length === 0 && <p>No departments yet</p>}
       {departments.length > 0 && (
         <div className="table-scroll">
           <table>
@@ -73,6 +72,9 @@ export function DepartmentsPage() {
                   <td>{department.description}</td>
                   <td>{department.employeeCount}</td>
                   <td>
+                    <Link to={`/departments/${department.id}/edit`}>
+                      Edit<span className="visually-hidden"> {department.name}</span>
+                    </Link>{' '}
                     <span
                       title={department.employeeCount > 0 ? 'Move its employees first' : undefined}
                     >

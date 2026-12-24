@@ -17,7 +17,14 @@ export class ApiError extends Error {
 interface ErrorBody {
   status?: number;
   message?: string;
-  fieldErrors?: FieldErrors;
+  fieldErrors?: FieldErrors | { field: string; message: string }[];
+}
+
+// The server sends a list of {field, message}; screens want a lookup by field.
+function toFieldErrors(raw: ErrorBody['fieldErrors']): FieldErrors {
+  if (!raw) return {};
+  if (!Array.isArray(raw)) return raw;
+  return Object.fromEntries(raw.map((e) => [e.field, e.message]));
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -29,7 +36,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
   return new ApiError(
     body.message ?? `Request failed (${response.status})`,
-    body.fieldErrors ?? {},
+    toFieldErrors(body.fieldErrors),
     response.status,
   );
 }
