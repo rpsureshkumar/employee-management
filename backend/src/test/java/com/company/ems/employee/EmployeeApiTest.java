@@ -373,6 +373,90 @@ class EmployeeApiTest {
                 .andExpect(jsonPath("$.message").value("Page must be 0 or more"));
     }
 
+    private void insertPerson(String firstName, String lastName, String email, long department, String status) {
+        jdbcTemplate.update("""
+                insert into employees (first_name, last_name, email, job_title, department_id, hire_date, salary,
+                                       status, created_at, updated_at)
+                values (?, ?, ?, 'Accountant', ?, '2020-01-15', 1000, ?, now(), now())
+                """, firstName, lastName, email, department, status);
+    }
+
+    @Test
+    void findsEmployeeByPartOfFullNameIgnoringCase() throws Exception {
+        insertPerson("Ana", "Silva", "ana.silva@example.com", departmentId, "ACTIVE");
+        insertPerson("Bob", "Jones", "bob@example.com", departmentId, "ACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("search", " ANA s "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].lastName").value("Silva"));
+    }
+
+    @Test
+    void findsEmployeeByEmailAndTreatsPercentLiterally() throws Exception {
+        insertPerson("Ana", "Silva", "ana@corp.example.com", departmentId, "ACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("search", "CORP.example"))
+                .andExpect(jsonPath("$.items.length()").value(1));
+        mockMvc.perform(get("/api/employees").param("search", "%"))
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void blankSearchReturnsEveryone() throws Exception {
+        insertPerson("Ana", "Silva", "ana@example.com", departmentId, "ACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("search", "   "))
+                .andExpect(jsonPath("$.totalItems").value(1));
+    }
+
+    @Test
+    void filtersByDepartmentAndInactiveStatus() throws Exception {
+        jdbcTemplate.update("insert into departments (name, created_at, updated_at) values ('Legal', now(), now())");
+        long legalId = jdbcTemplate.queryForObject("select id from departments where name = 'Legal'", Long.class);
+        for (int number = 0; number < 3; number++) {
+            insertPerson("Active", "Person" + number, "a" + number + "@example.com", legalId, "ACTIVE");
+        }
+        for (int number = 0; number < 2; number++) {
+            insertPerson("Gone", "Person" + number, "g" + number + "@example.com", legalId, "INACTIVE");
+        }
+        insertPerson("Other", "Dept", "other@example.com", departmentId, "INACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("departmentId", String.valueOf(legalId))
+                        .param("status", "INACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalItems").value(2));
+    }
+
+    @Test
+    void combinesSearchWithFiltersAndSort() throws Exception {
+        insertPerson("Ana", "Zed", "zed@example.com", departmentId, "ACTIVE");
+        insertPerson("Ana", "Abel", "abel@example.com", departmentId, "ACTIVE");
+        insertPerson("Ana", "Gone", "gone@example.com", departmentId, "INACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("search", "ana").param("status", "active")
+                        .param("sort", "lastName,desc"))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].lastName").value("Zed"));
+    }
+
+    @Test
+    void rejectsUnknownStatusFilter() throws Exception {
+        mockMvc.perform(get("/api/employees").param("status", "PAUSED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Status must be active or inactive"));
+    }
+
+    @Test
+    void returnsEmptyListForUnknownDepartment() throws Exception {
+        insertPerson("Ana", "Silva", "ana@example.com", departmentId, "ACTIVE");
+
+        mockMvc.perform(get("/api/employees").param("departmentId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
     @Test
     void rejectsUnknownSortDirection() throws Exception {
         mockMvc.perform(get("/api/employees").param("sort", "lastName,sideways"))

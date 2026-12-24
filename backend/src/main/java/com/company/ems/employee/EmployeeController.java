@@ -26,8 +26,11 @@ public class EmployeeController {
 
     @GetMapping
     public EmployeePageResponse listEmployees(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = EmployeeService.DEFAULT_SORT) String sort) {
-        return employeeService.listEmployees(page, sort);
+            @RequestParam(defaultValue = EmployeeService.DEFAULT_SORT) String sort,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) String status) {
+        return employeeService.listEmployees(page, sort, search, departmentId, status);
     }
 
     @GetMapping("/{id}")
