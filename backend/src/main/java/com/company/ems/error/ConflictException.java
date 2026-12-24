@@ -1,4 +1,4 @@
-package com.ems.error;
+package com.company.ems.error;
 
 public class ConflictException extends RuntimeException {
 
