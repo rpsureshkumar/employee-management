@@ -15,7 +15,8 @@ export function App() {
         <Route index element={<DashboardPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/new" element={<EmployeeFormPage />} />
-        <Route path="employees/:id"element={<EmployeeDetailPage />} />
+        <Route path="employees/:id" element={<EmployeeDetailPage />} />
+        <Route path="employees/:id/edit" element={<EmployeeFormPage />} />
         <Route path="departments"element={<DepartmentsPage />} />
         <Route path="departments/new" element={<DepartmentFormPage />} />
         <Route path="departments/:id/edit" element={<DepartmentFormPage />} />

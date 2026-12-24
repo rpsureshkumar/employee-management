@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type FieldErrors } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -16,6 +16,21 @@ interface EmployeeInput {
   managerId: string;
   hireDate: string;
   salary: string;
+  status: string;
+}
+
+interface EmployeeDetail {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  jobTitle: string;
+  department: { id: number } | null;
+  manager: ManagerCandidate | null;
+  hireDate: string;
+  salary: number;
+  status: string;
 }
 
 interface Department {
@@ -39,7 +54,23 @@ const EMPTY: EmployeeInput = {
   managerId: '',
   hireDate: '',
   salary: '',
+  status: 'ACTIVE',
 };
+
+function toInput(e: EmployeeDetail): EmployeeInput {
+  return {
+    firstName: e.firstName,
+    lastName: e.lastName,
+    email: e.email,
+    phone: e.phone ?? '',
+    jobTitle: e.jobTitle,
+    departmentId: e.department ? String(e.department.id) : '',
+    managerId: e.manager ? String(e.manager.id) : '',
+    hireDate: e.hireDate,
+    salary: String(e.salary),
+    status: e.status,
+  };
+}
 
 const NAME_MAX = 100;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -106,13 +137,15 @@ function TextField({ name, label, type = 'text', values, errors, onChange }: Tex
   );
 }
 
-function ManagerOptions({ term }: { term: string }) {
+function ManagerOptions({ term, excludeId }: { term: string; excludeId?: number }) {
   const { data } = useApiQuery<{ items: ManagerCandidate[] }>(
     `/employees?search=${encodeURIComponent(term)}&status=ACTIVE`,
   );
   return (
     <>
-      {data?.items.map((m) => (
+      {data?.items
+        .filter((m) => m.id !== excludeId)
+        .map((m) => (
         <option key={m.id} value={m.id}>
           {m.firstName} {m.lastName}
         </option>
@@ -121,9 +154,14 @@ function ManagerOptions({ term }: { term: string }) {
   );
 }
 
-function EmployeeForm({ departments }: { departments: Department[] }) {
+interface EmployeeFormProps {
+  departments: Department[];
+  employee?: EmployeeDetail;
+}
+
+function EmployeeForm({ departments, employee }: EmployeeFormProps) {
   const navigate = useNavigate();
-  const [values, setValues] = useState<EmployeeInput>(EMPTY);
+  const [values, setValues] = useState<EmployeeInput>(employee ? toInput(employee) : EMPTY);
   const [managerSearch, setManagerSearch] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -153,8 +191,13 @@ function EmployeeForm({ departments }: { departments: Department[] }) {
       salary: Number(values.salary),
     };
     try {
-      const created = await api.post<{ id: number }>('/employees', body);
-      navigate(`/employees/${created.id}`);
+      if (employee) {
+        await api.put(`/employees/${employee.id}`, { ...body, status: values.status });
+        navigate(`/employees/${employee.id}`);
+      } else {
+        const created = await api.post<{ id: number }>('/employees', body);
+        navigate(`/employees/${created.id}`);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setErrors({ email: err.message });
@@ -221,35 +264,81 @@ function EmployeeForm({ departments }: { departments: Department[] }) {
           aria-describedby={errors.managerId ? 'employee-managerId-error' : undefined}
         >
           <option value="">No manager</option>
-          {managerSearch.trim() !== '' && <ManagerOptions term={managerSearch.trim()} />}
+          {managerSearch.trim() === '' && employee?.manager && (
+            <option value={employee.manager.id}>
+              {employee.manager.firstName} {employee.manager.lastName}
+            </option>
+          )}
+          {managerSearch.trim() !== '' && (
+            <ManagerOptions term={managerSearch.trim()} excludeId={employee?.id} />
+          )}
         </select>
         <br />
         <FieldError id="employee-managerId-error" message={errors.managerId} />
       </p>
       <TextField name="hireDate" label="Hire date" type="date" {...fieldProps} />
       <TextField name="salary" label="Salary" type="number" {...fieldProps} />
+      {employee && (
+        <p>
+          <label htmlFor="employee-status">Status</label>
+          <br />
+          <select
+            id="employee-status"
+            value={values.status}
+            onChange={(e) => change('status', e.target.value)}
+            aria-invalid={errors.status ? true : undefined}
+            aria-describedby={errors.status ? 'employee-status-error' : undefined}
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <br />
+          <FieldError id="employee-status-error" message={errors.status} />
+        </p>
+      )}
       <button type="submit" disabled={saving}>
         Save
       </button>{' '}
-      <Link to="/employees">Cancel</Link>
+      <Link to={employee ? `/employees/${employee.id}` : '/employees'}>Cancel</Link>
     </form>
   );
 }
 
-export function EmployeeFormPage() {
-  const { data, loading, error } = useApiQuery<Department[]>('/departments');
-
+function EmployeeFormLoader({ employeeId }: { employeeId?: string }) {
+  const departments = useApiQuery<Department[]>('/departments');
   return (
     <>
-      <h1>Add employee</h1>
-      {loading && <LoadingState />}
-      {error && <ErrorBanner message={error} />}
-      {data && data.length === 0 && (
+      {departments.loading && <LoadingState />}
+      {departments.error && <ErrorBanner message={departments.error} />}
+      {departments.data && departments.data.length === 0 && (
         <p>
           Add a department first. <Link to="/departments/new">Add department</Link>
         </p>
       )}
-      {data && data.length > 0 && <EmployeeForm departments={data} />}
+      {departments.data && departments.data.length > 0 && (
+        employeeId ? (
+          <EditLoader employeeId={employeeId} departments={departments.data} />
+        ) : (
+          <EmployeeForm departments={departments.data} />
+        )
+      )}
+    </>
+  );
+}
+
+function EditLoader({ employeeId, departments }: { employeeId: string; departments: Department[] }) {
+  const { data, loading, error } = useApiQuery<EmployeeDetail>(`/employees/${employeeId}`);
+  if (loading) return <LoadingState />;
+  if (error) return <ErrorBanner message={error} />;
+  return data ? <EmployeeForm departments={departments} employee={data} /> : null;
+}
+
+export function EmployeeFormPage() {
+  const { id } = useParams();
+  return (
+    <>
+      <h1>{id ? 'Edit employee' : 'Add employee'}</h1>
+      <EmployeeFormLoader employeeId={id} />
     </>
   );
 }
