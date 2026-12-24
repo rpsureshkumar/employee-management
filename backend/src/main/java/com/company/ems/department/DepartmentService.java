@@ -15,6 +15,8 @@ public class DepartmentService {
     static final String NOT_FOUND_MESSAGE = "Department not found";
     static final String DUPLICATE_MESSAGE = "A department with that name already exists";
 
+    static final String HAS_EMPLOYEES_MESSAGE = "This department still has employees and cannot be deleted";
+
     private final DepartmentRepository departmentRepository;
 
     public DepartmentService(DepartmentRepository departmentRepository) {
@@ -54,6 +56,22 @@ public class DepartmentService {
         department.rename(name, normalizeDescription(request.description()));
         saveOrConflict(department);
         return getDepartment(id);
+    }
+
+    public void deleteDepartment(Long id) {
+        DepartmentRepository.DepartmentSummary summary = departmentRepository.findSummaryById(id)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+        // The count includes inactive employees, which also block deletion.
+        if (summary.getEmployeeCount() > 0) {
+            throw new ConflictException(HAS_EMPLOYEES_MESSAGE);
+        }
+        try {
+            departmentRepository.deleteById(id);
+            departmentRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            // The foreign key is the backstop when an employee is added after the count above.
+            throw new ConflictException(HAS_EMPLOYEES_MESSAGE);
+        }
     }
 
     // The unique constraint is the backstop when two requests race past the check above.
