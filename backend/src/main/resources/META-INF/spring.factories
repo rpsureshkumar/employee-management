@@ -1,1 +1,2 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=com.company.ems.config.DatabaseUnreachableFailureAnalyzer
+org.springframework.boot.env.EnvironmentPostProcessor=com.company.ems.config.DatabaseUrlRecorder
