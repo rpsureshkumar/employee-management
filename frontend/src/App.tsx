@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
+import { DepartmentFormPage } from './pages/DepartmentFormPage';
 import { DepartmentsPage } from './pages/DepartmentsPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -12,6 +13,8 @@ export function App() {
         <Route index element={<DashboardPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="departments" element={<DepartmentsPage />} />
+        <Route path="departments/new" element={<DepartmentFormPage />} />
+        <Route path="departments/:id/edit" element={<DepartmentFormPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
