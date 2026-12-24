@@ -86,6 +86,22 @@ describe('EmployeesPage', () => {
     expect(screen.getByLabelText('location')).toHaveTextContent('page=2');
   });
 
+  it('moves back with the Previous button', async () => {
+    stubFetch(Response.json(pageOf(20, 45, 1)));
+    renderPage('/employees?page=2&sort=lastName,asc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Previous' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent('page=1');
+  });
+
+  it('returns to the first page when the sort changes', async () => {
+    stubFetch(Response.json(pageOf(20, 45, 1)));
+    renderPage('/employees?page=2&sort=lastName,asc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Email' }));
+    const query = new URLSearchParams(screen.getByLabelText('location').textContent ?? '');
+    expect(query.get('page')).toBeNull();
+    expect(query.get('sort')).toBe('email,asc');
+  });
+
   it('shows an empty state and an Add employee button when there are no employees', async () => {
     stubFetch(Response.json(pageOf(0, 0)));
     renderPage();
