@@ -17,3 +17,7 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
 .tile-label { color: #4b5563; }
 .bar-cell { width: 50%; }
 .bar { background: #2563eb; height: 1rem; border-radius: 2px; }
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: #f3f4f6; }
+.detail-list dt { font-weight: 600; }
+.detail-list dd { margin: 0 0 0.75rem; }

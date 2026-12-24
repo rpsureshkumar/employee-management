@@ -5,6 +5,7 @@ interface QueryState<T> {
   data: T | null;
   loading: boolean;
   error: string | null;
+  status?: number;
 }
 
 export function useApiQuery<T>(path: string): QueryState<T> {
@@ -23,6 +24,7 @@ export function useApiQuery<T>(path: string): QueryState<T> {
             data: null,
             loading: false,
             error: err instanceof ApiError ? err.message : 'Something went wrong.',
+            status: err instanceof ApiError ? err.status : undefined,
           });
         }
       },
