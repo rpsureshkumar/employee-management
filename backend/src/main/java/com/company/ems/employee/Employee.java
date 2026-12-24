@@ -94,6 +94,10 @@ public class Employee {
         updatedAt = Instant.now();
     }
 
+    public void deactivate() {
+        this.status = EmployeeStatus.INACTIVE;
+    }
+
     public void update(String firstName, String lastName, String email, String phone, String jobTitle,
             Department department, Employee manager, LocalDate hireDate, BigDecimal salary,
             EmployeeStatus status) {

@@ -22,6 +22,7 @@ import com.company.ems.error.NotFoundException;
 public class EmployeeService {
 
     static final String NOT_FOUND_MESSAGE = "Employee not found";
+    static final String ALREADY_INACTIVE_MESSAGE = "Employee is already inactive";
     static final String DUPLICATE_EMAIL_MESSAGE = "That email is already used";
     static final String DEPARTMENT_NOT_FOUND_MESSAGE = "Department not found";
     static final String INVALID_MANAGER_MESSAGE = "Manager must be an active employee";
@@ -100,6 +101,18 @@ public class EmployeeService {
                 normalizePhone(request.phone()), request.jobTitle().trim(), department, manager,
                 request.hireDate(), request.salary());
         return toResponse(saveOrConflict(employee));
+    }
+
+    // Reports keep their manager on purpose: only this row changes, nothing is deleted.
+    @Transactional
+    public EmployeeResponse deactivateEmployee(Long id) {
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+        if (employee.getStatus() == EmployeeStatus.INACTIVE) {
+            throw new ConflictException(ALREADY_INACTIVE_MESSAGE);
+        }
+        employee.deactivate();
+        return toResponse(employeeRepository.saveAndFlush(employee));
     }
 
     @Transactional

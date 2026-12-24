@@ -121,6 +121,43 @@ class EmployeeServiceTest {
                 .hasMessage("Manager must be an active employee");
     }
 
+    private Employee employee() {
+        return new Employee("Ana", "Silva", "ana@example.com", null, "Accountant",
+                new Department("Finance", null), null, LocalDate.of(2020, 1, 15), new BigDecimal("52000.50"));
+    }
+
+    @Test
+    void deactivatesActiveEmployee() {
+        Employee employee = employee();
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(employeeRepository.saveAndFlush(employee)).thenReturn(employee);
+
+        EmployeeResponse response = employeeService.deactivateEmployee(1L);
+
+        assertThat(response.status()).isEqualTo(EmployeeStatus.INACTIVE);
+    }
+
+    @Test
+    void rejectsDeactivatingInactiveEmployee() {
+        Employee employee = employee();
+        employee.deactivate();
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+
+        assertThatThrownBy(() -> employeeService.deactivateEmployee(1L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Employee is already inactive");
+        verify(employeeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rejectsDeactivatingUnknownEmployee() {
+        when(employeeRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.deactivateEmployee(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Employee not found");
+    }
+
     private EmployeeUpdateRequest updateRequest(String email, Long managerId, EmployeeStatus status) {
         return new EmployeeUpdateRequest("Ana", "Silva", email, null, "Accountant", 1L, managerId,
                 LocalDate.of(2020, 1, 15), new BigDecimal("52000.50"), status);
