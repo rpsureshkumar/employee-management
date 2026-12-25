@@ -1,4 +1,4 @@
-import { Building2, Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Building2, Info, Pencil, Plus, Trash2, Trophy, Users } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
@@ -9,6 +9,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
 import { PageHeader } from '../components/PageHeader';
+import { StatCard } from '../components/StatCard';
 import { useToast } from '../components/Toast';
 
 const DELETE_CONFLICT_MESSAGE = 'This department still has employees and cannot be deleted';
@@ -34,6 +35,11 @@ export function DepartmentsPage() {
         .filter((department) => !deletedIds.includes(department.id))
         .sort((a, b) => a.name.localeCompare(b.name))
     : [];
+  const maxCount = Math.max(1, ...departments.map((department) => department.employeeCount));
+  const largest = departments.reduce(
+    (best, department) => (department.employeeCount > best.employeeCount ? department : best),
+    departments[0] ?? { name: '', employeeCount: 0 },
+  );
   const someHaveEmployees = departments.some((department) => department.employeeCount > 0);
 
   async function deleteDepartment(department: Department) {
@@ -59,7 +65,11 @@ export function DepartmentsPage() {
     <>
       <PageHeader
         title="Departments"
-        description="Group employees by team and see how big each one is."
+        description={
+          data
+            ? `${departments.length} ${departments.length === 1 ? 'department' : 'departments'}, ${departments.reduce((sum, d) => sum + d.employeeCount, 0)} people`
+            : 'Group employees by team and see how big each one is.'
+        }
         action={
           <ButtonLink variant="primary" to="/departments/new">
             <Plus size={16} aria-hidden />
@@ -67,6 +77,32 @@ export function DepartmentsPage() {
           </ButtonLink>
         }
       />
+      {data && departments.length > 0 && (
+        <ul className="stat-grid">
+          <StatCard icon={Building2} value={departments.length} label="Departments" />
+          <StatCard
+            icon={Users}
+            tone="green"
+            value={departments.reduce((sum, d) => sum + d.employeeCount, 0)}
+            label="People in departments"
+          />
+          <StatCard
+            icon={Trophy}
+            tone="amber"
+            text
+            value={largest.name}
+            label="Largest department"
+            note={`${largest.employeeCount} ${largest.employeeCount === 1 ? 'employee' : 'employees'}`}
+          />
+          <StatCard
+            icon={Info}
+            tone="red"
+            value={departments.filter((d) => d.employeeCount === 0).length}
+            label="Departments with no one"
+            note="These can be deleted"
+          />
+        </ul>
+      )}
       {loading && <LoadingState />}
       {error && <ErrorBanner message={error} onRetry={retry} />}
       {deleteError && <ErrorBanner message={deleteError} />}
@@ -81,14 +117,11 @@ export function DepartmentsPage() {
       )}
       {departments.length > 0 && (
         <Card>
-          <DataTable caption="Departments">
+          <DataTable caption="Departments" stacked>
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Description</th>
-                <th scope="col" className="num">
-                  Employees
-                </th>
+                <th scope="col">Headcount</th>
                 <th scope="col" className="actions-col">
                   Actions
                 </th>
@@ -98,10 +131,26 @@ export function DepartmentsPage() {
               {departments.map((department) => (
                 <tr key={department.id}>
                   <td>
-                    <strong>{department.name}</strong>
+                    <div className="person">
+                      <span className="dept-icon" aria-hidden="true">
+                        <Building2 size={18} />
+                      </span>
+                      <div>
+                        {department.name}
+                        <span className="person-email">{department.description || 'No description'}</span>
+                      </div>
+                    </div>
                   </td>
-                  <td>{department.description || <span className="muted">—</span>}</td>
-                  <td className="num">{department.employeeCount}</td>
+                  <td>
+                    <div className="share">
+                      <span>
+                        {department.employeeCount} {department.employeeCount === 1 ? 'employee' : 'employees'}
+                      </span>
+                      <div className="bar-track" aria-hidden="true">
+                        <div className="bar-fill" style={{ width: `${(department.employeeCount / maxCount) * 100}%` }} />
+                      </div>
+                    </div>
+                  </td>
                   <td>
                     <div className="cell-actions">
                       <ButtonLink

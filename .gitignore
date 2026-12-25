@@ -1,5 +1,7 @@
 node_modules
 dist
+.screenshots/
+.tmp-test.log
 target/
 .idea/
 *.iml

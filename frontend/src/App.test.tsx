@@ -25,7 +25,7 @@ describe('navigation', () => {
   it('shows the matching title and URL for each nav link', async () => {
     const user = userEvent.setup();
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Employees' }));
     expect(screen.getByRole('heading', { name: 'Employees' })).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('navigation', () => {
     renderAt('/nope');
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Back to home' }));
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })).toBeInTheDocument();
   });
 });
 

@@ -28,6 +28,12 @@ public interface DashboardRepository extends JpaRepository<Employee, Long> {
             nativeQuery = true)
     long countHiredBetween(@Param("from") LocalDate from, @Param("until") LocalDate until);
 
+    @Query(value = "select count(*) from employees where hire_date < :until", nativeQuery = true)
+    long countHiredBefore(@Param("until") LocalDate until);
+
+    @Query("select e.hireDate from Employee e where e.hireDate >= :from and e.hireDate < :until")
+    List<LocalDate> findHireDatesBetween(@Param("from") LocalDate from, @Param("until") LocalDate until);
+
     interface DepartmentHeadcountRow {
         Long getDepartmentId();
 

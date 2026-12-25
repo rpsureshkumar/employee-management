@@ -24,6 +24,6 @@ interface ButtonLinkProps extends LinkProps {
   icon?: boolean;
 }
 
-export function ButtonLink({ variant = 'secondary', small, icon, ...rest }: ButtonLinkProps) {
-  return <Link className={classes(variant, small, icon)} {...rest} />;
+export function ButtonLink({ variant = 'secondary', small, icon, className, ...rest }: ButtonLinkProps) {
+  return <Link {...rest} className={`${classes(variant, small, icon)} ${className ?? ''}`.trim()} />;
 }

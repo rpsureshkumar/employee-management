@@ -103,10 +103,10 @@ describe('EmployeesPage', () => {
   it('returns to the first page when the sort changes', async () => {
     stubFetch(Response.json(pageOf(20, 45, 1)));
     renderPage('/employees?page=2&sort=lastName,asc');
-    await userEvent.click(await screen.findByRole('button', { name: 'Email' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Job title' }));
     const query = new URLSearchParams(screen.getByLabelText('location').textContent ?? '');
     expect(query.get('page')).toBeNull();
-    expect(query.get('sort')).toBe('email,asc');
+    expect(query.get('sort')).toBe('jobTitle,asc');
   });
 
   it('shows an empty state and an Add employee button when there are no employees', async () => {
@@ -146,7 +146,7 @@ describe('EmployeesPage', () => {
     renderPage();
     await screen.findByRole('option', { name: 'Finance' });
     await userEvent.selectOptions(screen.getByLabelText('Department'), 'Finance');
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'Inactive');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Status' })).getByRole('button', { name: 'Inactive' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/employees?page=0&sort=lastName%2Casc&departmentId=2&status=INACTIVE',

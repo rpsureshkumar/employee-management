@@ -10,6 +10,20 @@ export function formatDate(iso: string): string {
   });
 }
 
+// "today", "2 days ago", "3 weeks ago": how long ago a date was, for lists of recent records.
+export function relativeDate(iso: string, now: Date = new Date()): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  if (!year || !month || !day) return iso;
+  const days = Math.round(
+    (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(year, month - 1, day)) / 86_400_000,
+  );
+  const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (days < 7) return formatter.format(-days, 'day');
+  if (days < 60) return formatter.format(-Math.round(days / 7), 'week');
+  if (days < 365) return formatter.format(-Math.round(days / 30), 'month');
+  return formatter.format(-Math.round(days / 365), 'year');
+}
+
 export function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
 }

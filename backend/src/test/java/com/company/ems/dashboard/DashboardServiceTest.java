@@ -29,4 +29,20 @@ class DashboardServiceTest {
         assertThat(response.inactiveCount()).isEqualTo(2);
         assertThat(response.employeesPerDepartment()).isEmpty();
     }
+
+    @Test
+    void listsTwelveMonthsOldestFirstWithRunningHeadcount() {
+        when(dashboardRepository.countHiredBefore(LocalDate.of(2026, 1, 1))).thenReturn(10L);
+        when(dashboardRepository.findHireDatesBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 1)))
+                .thenReturn(List.of(LocalDate.of(2026, 3, 5), LocalDate.of(2026, 3, 20), LocalDate.of(2026, 12, 1)));
+        when(dashboardRepository.countActiveEmployeesPerDepartment()).thenReturn(List.of());
+
+        List<DashboardResponse.MonthlyHeadcount> months =
+                dashboardService.loadDashboard(LocalDate.of(2026, 12, 24)).headcountPerMonth();
+
+        assertThat(months).hasSize(12);
+        assertThat(months.get(0)).isEqualTo(new DashboardResponse.MonthlyHeadcount("2026-01", 0, 10));
+        assertThat(months.get(2)).isEqualTo(new DashboardResponse.MonthlyHeadcount("2026-03", 2, 12));
+        assertThat(months.get(11)).isEqualTo(new DashboardResponse.MonthlyHeadcount("2026-12", 1, 13));
+    }
 }

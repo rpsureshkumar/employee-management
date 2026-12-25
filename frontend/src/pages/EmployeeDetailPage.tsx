@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, UserX } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Hash, Pencil, UserX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
@@ -11,7 +11,8 @@ import { LoadingState } from '../components/LoadingState';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
-import { formatDate, formatNumber, initials } from '../format';
+import { Avatar } from '../components/Avatar';
+import { formatDate, formatNumber } from '../format';
 
 interface EmployeeDetail {
   id: number;
@@ -61,7 +62,7 @@ function EmployeeDetailContent({ id }: { id?: string }) {
   }
 
   const backLink = (
-    <ButtonLink variant="ghost" to="/employees">
+    <ButtonLink variant="ghost" to="/employees" className="back-link">
       <ArrowLeft size={16} aria-hidden />
       Back to employees
     </ButtonLink>
@@ -102,9 +103,11 @@ function EmployeeDetailContent({ id }: { id?: string }) {
   }
   if (!data) return null;
 
-  const fields: [string, ReactNode][] = [
+  const contact: [string, ReactNode][] = [
     ['Email', data.email],
     ['Phone', data.phone],
+  ];
+  const job: [string, ReactNode][] = [
     ['Job title', data.jobTitle],
     ['Department', data.department?.name],
     [
@@ -117,45 +120,65 @@ function EmployeeDetailContent({ id }: { id?: string }) {
     ],
     ['Hire date', formatDate(data.hireDate)],
     ['Salary', formatNumber(data.salary)],
-    ['Status', <StatusBadge key="status" status={data.status} />],
   ];
+  const renderFields = (fields: [string, ReactNode][]) => (
+    <dl className="detail-grid">
+      {fields.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 
   return (
     <>
-      <PageHeader
-        title={`${data.firstName} ${data.lastName}`}
-        description="Employee details"
-        action={
-          <div className="page-header-actions">
-            {backLink}
-            {data.status === 'ACTIVE' && (
-              <Button onClick={() => void deactivate(data)}>Deactivate</Button>
-            )}
+      {backLink}
+      {actionError && <ErrorBanner message={actionError} />}
+      <Card>
+        <div className="profile-cover" />
+        <div className="profile">
+          <Avatar firstName={data.firstName} lastName={data.lastName} size="xl" />
+          <div className="profile-main">
+            <div className="profile-title">
+              <h1>
+                {data.firstName} {data.lastName}
+              </h1>
+              <StatusBadge status={data.status} />
+            </div>
+            <p>
+              {data.jobTitle}
+              {data.department ? ` · ${data.department.name}` : ''}
+            </p>
+          </div>
+          <div className="profile-actions">
+            {data.status === 'ACTIVE' && <Button onClick={() => void deactivate(data)}>Deactivate</Button>}
             <ButtonLink variant="primary" to={`/employees/${data.id}/edit`}>
               <Pencil size={16} aria-hidden />
               Edit
             </ButtonLink>
           </div>
-        }
-      />
-      {actionError && <ErrorBanner message={actionError} />}
-      <Card>
-        <div className="card-body">
-          <div className="person">
-            <span className="avatar lg" aria-hidden="true">
-              {initials(data.firstName, data.lastName)}
-            </span>
-          </div>
-          <dl className="detail-grid">
-            {fields.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value ?? '—'}</dd>
-              </div>
-            ))}
-          </dl>
+        </div>
+        <div className="profile-facts">
+          <span>
+            <Hash size={16} aria-hidden />
+            Employee {data.id}
+          </span>
+          <span>
+            <CalendarDays size={16} aria-hidden />
+            Joined {formatDate(data.hireDate)}
+          </span>
         </div>
       </Card>
+      <div className="grid-12">
+        <Card className="col-5" title="Contact" subtitle="How to reach this person">
+          <div className="card-body">{renderFields(contact)}</div>
+        </Card>
+        <Card className="col-7" title="Job and pay" subtitle="Role, team and employment details">
+          <div className="card-body">{renderFields(job)}</div>
+        </Card>
+      </div>
     </>
   );
 }
