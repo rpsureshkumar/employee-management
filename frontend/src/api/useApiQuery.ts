@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './client';
 
 interface QueryState<T> {
@@ -8,21 +8,31 @@ interface QueryState<T> {
   status?: number;
 }
 
-export function useApiQuery<T>(path: string): QueryState<T> {
-  const [state, setState] = useState<QueryState<T>>({ data: null, loading: true, error: null });
+interface Result<T> {
+  key: string;
+  data: T | null;
+  error: string | null;
+  status?: number;
+}
+
+export function useApiQuery<T>(path: string): QueryState<T> & { retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<Result<T> | null>(null);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // A result only counts for the path and attempt it was fetched for; anything else is still loading.
+  const key = `${attempt}:${path}`;
 
   useEffect(() => {
     let cancelled = false;
-    setState({ data: null, loading: true, error: null });
     api.get<T>(path).then(
       (data) => {
-        if (!cancelled) setState({ data, loading: false, error: null });
+        if (!cancelled) setResult({ key, data, error: null });
       },
       (err: unknown) => {
         if (!cancelled) {
-          setState({
+          setResult({
+            key,
             data: null,
-            loading: false,
             error: err instanceof ApiError ? err.message : 'Something went wrong.',
             status: err instanceof ApiError ? err.status : undefined,
           });
@@ -32,7 +42,14 @@ export function useApiQuery<T>(path: string): QueryState<T> {
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, key]);
 
-  return state;
+  const current = result?.key === key ? result : null;
+  return {
+    data: current?.data ?? null,
+    loading: current === null,
+    error: current?.error ?? null,
+    status: current?.status,
+    retry,
+  };
 }

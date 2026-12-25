@@ -1,7 +1,10 @@
-export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+import { Card } from './Card';
+import { TableSkeleton } from './Skeleton';
+
+export function LoadingState({ rows }: { rows?: number }) {
   return (
-    <p role="status" aria-live="polite">
-      {label}
-    </p>
+    <Card>
+      <TableSkeleton rows={rows} />
+    </Card>
   );
 }

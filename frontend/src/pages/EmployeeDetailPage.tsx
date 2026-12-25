@@ -1,10 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, Pencil, UserX } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
+import { Button, ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LoadingState } from '../components/LoadingState';
+import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../components/Toast';
+import { formatDate, formatNumber, initials } from '../format';
 
 interface EmployeeDetail {
   id: number;
@@ -20,16 +27,17 @@ interface EmployeeDetail {
   status: string;
 }
 
+// Keyed by id so moving to another employee (the manager link) starts with fresh state.
 export function EmployeeDetailPage() {
   const { id } = useParams();
-  const { data: loaded, loading, error, status } = useApiQuery<EmployeeDetail>(`/employees/${id}`);
+  return <EmployeeDetailContent key={id} id={id} />;
+}
+
+function EmployeeDetailContent({ id }: { id?: string }) {
+  const { data: loaded, loading, error, status, retry } = useApiQuery<EmployeeDetail>(`/employees/${id}`);
+  const toast = useToast();
   const [updated, setUpdated] = useState<EmployeeDetail | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setUpdated(null);
-    setActionError(null);
-  }, [id]);
 
   const data = updated ?? loaded;
 
@@ -38,6 +46,7 @@ export function EmployeeDetailPage() {
     setActionError(null);
     try {
       setUpdated(await api.post<EmployeeDetail>(`/employees/${employee.id}/deactivate`, {}));
+      toast('Employee deactivated');
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Something went wrong.');
       if (err instanceof ApiError && err.status === 409) {
@@ -51,20 +60,46 @@ export function EmployeeDetailPage() {
     }
   }
 
-  if (loading) return <LoadingState />;
+  const backLink = (
+    <ButtonLink variant="ghost" to="/employees">
+      <ArrowLeft size={16} aria-hidden />
+      Back to employees
+    </ButtonLink>
+  );
 
-  if (status === 404) {
+  if (loading) {
     return (
       <>
-        <h1>Employee not found</h1>
-        <p>
-          <Link to="/employees">Back to employees</Link>
-        </p>
+        <PageHeader title="Employee" />
+        <LoadingState rows={6} />
       </>
     );
   }
 
-  if (error) return <ErrorBanner message={error} />;
+  if (status === 404) {
+    return (
+      <>
+        <PageHeader title="Employee not found" />
+        <Card>
+          <EmptyState
+            icon={UserX}
+            title="This employee is not in the list"
+            description="They may have been removed, or the link is wrong."
+            action={backLink}
+          />
+        </Card>
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        <PageHeader title="Employee" />
+        <ErrorBanner message={error} onRetry={retry} />
+      </>
+    );
+  }
   if (!data) return null;
 
   const fields: [string, ReactNode][] = [
@@ -80,44 +115,47 @@ export function EmployeeDetailPage() {
         </Link>
       ),
     ],
-    ['Hire date', data.hireDate],
-    ['Salary', data.salary],
-    ['Status', data.status],
+    ['Hire date', formatDate(data.hireDate)],
+    ['Salary', formatNumber(data.salary)],
+    ['Status', <StatusBadge key="status" status={data.status} />],
   ];
 
   return (
     <>
-      <h1>
-        {data.firstName} {data.lastName}
-        {data.status === 'INACTIVE' && (
-          <>
-            {' '}
-            <StatusBadge status={data.status} />
-          </>
-        )}
-      </h1>
-      {actionError && <ErrorBanner message={actionError} />}
-      {data.status === 'ACTIVE' && (
-        <p>
-          <button type="button" onClick={() => void deactivate(data)}>
-            Deactivate
-          </button>
-        </p>
-      )}
-      <dl className="detail-list">
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value ?? '—'}</dd>
+      <PageHeader
+        title={`${data.firstName} ${data.lastName}`}
+        description="Employee details"
+        action={
+          <div className="page-header-actions">
+            {backLink}
+            {data.status === 'ACTIVE' && (
+              <Button onClick={() => void deactivate(data)}>Deactivate</Button>
+            )}
+            <ButtonLink variant="primary" to={`/employees/${data.id}/edit`}>
+              <Pencil size={16} aria-hidden />
+              Edit
+            </ButtonLink>
           </div>
-        ))}
-      </dl>
-      <p>
-        <Link to={`/employees/${data.id}/edit`}>Edit</Link>
-      </p>
-      <p>
-        <Link to="/employees">Back to employees</Link>
-      </p>
+        }
+      />
+      {actionError && <ErrorBanner message={actionError} />}
+      <Card>
+        <div className="card-body">
+          <div className="person">
+            <span className="avatar lg" aria-hidden="true">
+              {initials(data.firstName, data.lastName)}
+            </span>
+          </div>
+          <dl className="detail-grid">
+            {fields.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value ?? '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </Card>
     </>
   );
 }

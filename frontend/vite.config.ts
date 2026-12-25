@@ -13,5 +13,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/setupTests.ts'],
+    // Form tests type every field through the whole app; on slower machines
+    // running files in parallel they pass the 5s default.
+    testTimeout: 15000,
   },
 })

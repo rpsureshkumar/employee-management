@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type FieldErrors } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
+import { Button, ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { FieldError } from '../components/FieldError';
+import { Field } from '../components/Field';
 import { LoadingState } from '../components/LoadingState';
+import { PageHeader } from '../components/PageHeader';
+import { useToast } from '../components/Toast';
 
 interface DepartmentInput {
   name: string;
@@ -40,6 +44,7 @@ interface DepartmentFormProps {
 
 function DepartmentForm({ id, initial }: DepartmentFormProps) {
   const navigate = useNavigate();
+  const toast = useToast();
   const [values, setValues] = useState<DepartmentInput>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,6 +62,7 @@ function DepartmentForm({ id, initial }: DepartmentFormProps) {
     try {
       if (id) await api.put(`/departments/${id}`, body);
       else await api.post('/departments', body);
+      toast('Department saved');
       navigate('/departments');
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -71,49 +77,54 @@ function DepartmentForm({ id, initial }: DepartmentFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      {formError && <ErrorBanner message={formError} />}
-      <p>
-        <label htmlFor="department-name">Name</label>
-        <br />
-        <input
-          id="department-name"
-          value={values.name}
-          onChange={(e) => setValues({ ...values, name: e.target.value })}
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? 'department-name-error' : undefined}
-        />
-        <br />
-        <FieldError id="department-name-error" message={errors.name} />
-      </p>
-      <p>
-        <label htmlFor="department-description">Description</label>
-        <br />
-        <textarea
-          id="department-description"
-          value={values.description}
-          onChange={(e) => setValues({ ...values, description: e.target.value })}
-          aria-invalid={errors.description ? true : undefined}
-          aria-describedby={errors.description ? 'department-description-error' : undefined}
-        />
-        <br />
-        <FieldError id="department-description-error" message={errors.description} />
-      </p>
-      <button type="submit" disabled={saving}>
-        Save
-      </button>{' '}
-      <Link to="/departments">Cancel</Link>
-    </form>
+    <Card>
+      <form onSubmit={handleSubmit} noValidate className="card-body">
+        {formError && <ErrorBanner message={formError} />}
+        <div className="stack">
+          <Field id="department-name" label="Name" error={errors.name}>
+            <input
+              id="department-name"
+              className="input"
+              value={values.name}
+              onChange={(e) => setValues({ ...values, name: e.target.value })}
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? 'department-name-error' : undefined}
+            />
+          </Field>
+          <Field
+            id="department-description"
+            label="Description"
+            help="Optional. Up to 500 characters."
+            error={errors.description}
+          >
+            <textarea
+              id="department-description"
+              className="textarea"
+              value={values.description}
+              onChange={(e) => setValues({ ...values, description: e.target.value })}
+              aria-invalid={errors.description ? true : undefined}
+              aria-describedby={errors.description ? 'department-description-error' : undefined}
+            />
+          </Field>
+        </div>
+        <div className="form-actions">
+          <ButtonLink to="/departments">Cancel</ButtonLink>
+          <Button type="submit" variant="primary" disabled={saving}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 
 function EditDepartment({ id }: { id: string }) {
-  const { data, loading, error } = useApiQuery<DepartmentDetail>(`/departments/${id}`);
+  const { data, loading, error, retry } = useApiQuery<DepartmentDetail>(`/departments/${id}`);
   return (
     <>
-      <h1>Edit department</h1>
-      {loading && <LoadingState />}
-      {error && <ErrorBanner message={error} />}
+      <PageHeader title="Edit department" description="Change the name or description." />
+      {loading && <LoadingState rows={3} />}
+      {error && <ErrorBanner message={error} onRetry={retry} />}
       {data && (
         <DepartmentForm id={id} initial={{ name: data.name, description: data.description ?? '' }} />
       )}
@@ -126,7 +137,7 @@ export function DepartmentFormPage() {
   if (id) return <EditDepartment id={id} />;
   return (
     <>
-      <h1>Add department</h1>
+      <PageHeader title="Add department" description="Create a team to group employees." />
       <DepartmentForm initial={{ name: '', description: '' }} />
     </>
   );
