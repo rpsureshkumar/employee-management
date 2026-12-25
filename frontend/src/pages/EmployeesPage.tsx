@@ -218,7 +218,7 @@ export function EmployeesPage() {
         )}
         {data && data.items.length > 0 && (
           <>
-            <DataTable caption="Employees">
+            <DataTable caption="Employees" stacked>
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
@@ -263,7 +263,7 @@ export function EmployeesPage() {
                     <td>
                       <StatusBadge status={employee.status} />
                     </td>
-                    <td className="num">
+                    <td className="num cell-menu">
                       <RowMenu
                         label={`Actions for ${employee.firstName} ${employee.lastName}`}
                         items={[

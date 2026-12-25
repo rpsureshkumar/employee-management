@@ -167,6 +167,9 @@ form.card-body { padding: 0; }
   .table-stacked tr { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
   .table-stacked td { height: auto; padding: var(--space-1) 0; border: 0; }
   .table-stacked .cell-actions { justify-content: flex-start; }
+  .table-stacked tr { position: relative; }
+  .table-stacked .cell-menu { position: absolute; top: var(--space-2); right: var(--space-2); width: auto; padding: 0; }
+  .table-stacked tr:has(.cell-menu) td:first-child { padding-right: 48px; }
   .form-section { padding: var(--space-5) var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar, .quick-action, .chip { transition: none; } }
