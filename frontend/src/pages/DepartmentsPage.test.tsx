@@ -78,9 +78,9 @@ describe('DepartmentsPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
       expect(confirm).toHaveBeenCalledWith('Delete Old Team?');
       await waitFor(() =>
-        expect(screen.queryByRole('cell', { name: 'Old Team' })).not.toBeInTheDocument(),
+        expect(screen.queryByRole('cell', { name: /^Old Team/ })).not.toBeInTheDocument(),
       );
-      expect(screen.getByRole('cell', { name: 'Engineering' })).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: /^Engineering/ })).toBeInTheDocument();
     });
 
     it('keeps the row and sends no request when the confirm is cancelled', async () => {
@@ -88,7 +88,7 @@ describe('DepartmentsPage', () => {
       stubApi(new Response(null, { status: 204 }));
       renderPage();
       await userEvent.click(await screen.findByRole('button', { name: 'Delete Old Team' }));
-      expect(screen.getByRole('cell', { name: 'Old Team' })).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: /^Old Team/ })).toBeInTheDocument();
       const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
       expect(calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
     });
@@ -109,7 +109,7 @@ describe('DepartmentsPage', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'This department still has employees and cannot be deleted',
       );
-      expect(screen.getByRole('cell', { name: 'Old Team' })).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: /^Old Team/ })).toBeInTheDocument();
     });
   });
 });

@@ -54,7 +54,7 @@ describe('shared components', () => {
         <StatCard icon={Users} value={7} label="Seven" />
       </ul>,
     );
-    expect(screen.getByRole('listitem')).toHaveTextContent('7Seven');
+    expect(screen.getByRole('listitem')).toHaveTextContent('Seven7');
   });
 
   it('DataTable names the table by its caption', () => {

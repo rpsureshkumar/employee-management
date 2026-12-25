@@ -6,6 +6,7 @@ import { Button, ButtonLink } from '../components/Button';
 import { Card } from '../components/Card';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Field } from '../components/Field';
+import { FormSection } from '../components/FormSection';
 import { LoadingState } from '../components/LoadingState';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../components/Toast';
@@ -79,7 +80,12 @@ function DepartmentForm({ id, initial }: DepartmentFormProps) {
   return (
     <Card>
       <form onSubmit={handleSubmit} noValidate className="card-body">
-        {formError && <ErrorBanner message={formError} />}
+        {formError && (
+          <div className="form-banner">
+            <ErrorBanner message={formError} />
+          </div>
+        )}
+        <FormSection title="Department details" description="A short name people will recognise, and an optional description.">
         <div className="stack">
           <Field id="department-name" label="Name" error={errors.name}>
             <input
@@ -107,6 +113,7 @@ function DepartmentForm({ id, initial }: DepartmentFormProps) {
             />
           </Field>
         </div>
+        </FormSection>
         <div className="form-actions">
           <ButtonLink to="/departments">Cancel</ButtonLink>
           <Button type="submit" variant="primary" disabled={saving}>

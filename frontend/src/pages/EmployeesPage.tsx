@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApiQuery } from '../api/useApiQuery';
@@ -10,7 +10,10 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { PageHeader } from '../components/PageHeader';
 import { TableSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
-import { formatDate, initials } from '../format';
+import { Avatar } from '../components/Avatar';
+import { Badge } from '../components/Badge';
+import { RowMenu } from '../components/RowMenu';
+import { formatDate } from '../format';
 
 const DEFAULT_SORT = 'lastName,asc';
 const SEARCH_DELAY_MS = 300;
@@ -41,7 +44,6 @@ interface EmployeePage {
 
 const COLUMNS = [
   { label: 'Name', sortField: 'lastName' },
-  { label: 'Email', sortField: 'email' },
   { label: 'Job title', sortField: 'jobTitle' },
   { label: 'Department', sortField: 'departmentName' },
   { label: 'Hire date', sortField: 'hireDate' },
@@ -116,7 +118,11 @@ export function EmployeesPage() {
     <>
       <PageHeader
         title="Employees"
-        description="Find, review and manage everyone in the company."
+        description={
+          data
+            ? `${data.totalItems} ${data.totalItems === 1 ? 'person' : 'people'}${filtered ? ' match your filters' : ' in the company'}`
+            : 'Find, review and manage everyone in the company.'
+        }
         action={
           !isEmptyList && (
             <ButtonLink variant="primary" to="/employees/new">
@@ -158,18 +164,27 @@ export function EmployeesPage() {
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="employee-status">Status</label>
-            <select
-              id="employee-status"
-              className="select"
-              value={status}
-              onChange={(event) => changeFilter('status', event.target.value)}
-            >
-              <option value="">All</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
+          <div className="toolbar-chips" role="group" aria-label="Status">
+            <span className="label" aria-hidden="true">
+              Status
+            </span>
+            <div className="chips">
+              {[
+                { value: '', label: 'All' },
+                { value: 'ACTIVE', label: 'Active' },
+                { value: 'INACTIVE', label: 'Inactive' },
+              ].map((chip) => (
+                <button
+                  key={chip.value}
+                  type="button"
+                  className="chip"
+                  aria-pressed={status === chip.value}
+                  onClick={() => changeFilter('status', chip.value)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         {loading && <TableSkeleton rows={8} />}
@@ -219,6 +234,9 @@ export function EmployeesPage() {
                       </button>
                     </th>
                   ))}
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -230,20 +248,29 @@ export function EmployeesPage() {
                   >
                     <td>
                       <div className="person">
-                        <span className="avatar" aria-hidden="true">
-                          {initials(employee.firstName, employee.lastName)}
-                        </span>
-                        <Link to={`/employees/${employee.id}`} onClick={(e) => e.stopPropagation()}>
-                          {employee.firstName} {employee.lastName}
-                        </Link>
+                        <Avatar firstName={employee.firstName} lastName={employee.lastName} />
+                        <div>
+                          <Link to={`/employees/${employee.id}`} onClick={(e) => e.stopPropagation()}>
+                            {employee.firstName} {employee.lastName}
+                          </Link>
+                          <span className="person-email">{employee.email}</span>
+                        </div>
                       </div>
                     </td>
-                    <td>{employee.email}</td>
                     <td>{employee.jobTitle}</td>
-                    <td>{employee.department?.name}</td>
+                    <td>{employee.department && <Badge tone="info">{employee.department.name}</Badge>}</td>
                     <td>{formatDate(employee.hireDate)}</td>
                     <td>
                       <StatusBadge status={employee.status} />
+                    </td>
+                    <td className="num">
+                      <RowMenu
+                        label={`Actions for ${employee.firstName} ${employee.lastName}`}
+                        items={[
+                          { label: 'View profile', to: `/employees/${employee.id}`, icon: Eye },
+                          { label: 'Edit', to: `/employees/${employee.id}/edit`, icon: Pencil },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

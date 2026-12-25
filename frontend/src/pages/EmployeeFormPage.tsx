@@ -8,6 +8,7 @@ import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Field } from '../components/Field';
+import { FormSection } from '../components/FormSection';
 import { LoadingState } from '../components/LoadingState';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../components/Toast';
@@ -221,13 +222,22 @@ function EmployeeForm({ departments, employee }: EmployeeFormProps) {
   return (
     <Card>
       <form onSubmit={handleSubmit} noValidate className="card-body">
-        {formError && <ErrorBanner message={formError} />}
-        <div className="form-grid">
-          <TextField name="firstName" label="First name" {...fieldProps} />
-          <TextField name="lastName" label="Last name" {...fieldProps} />
-          <TextField name="email" label="Email" type="email" {...fieldProps} />
-          <TextField name="phone" label="Phone" type="tel" {...fieldProps} />
-          <TextField name="jobTitle" label="Job title" {...fieldProps} />
+        {formError && (
+          <div className="form-banner">
+            <ErrorBanner message={formError} />
+          </div>
+        )}
+        <FormSection title="Personal details" description="Name and contact details for this person.">
+          <div className="form-grid">
+            <TextField name="firstName" label="First name" {...fieldProps} />
+            <TextField name="lastName" label="Last name" {...fieldProps} />
+            <TextField name="email" label="Email" type="email" {...fieldProps} />
+            <TextField name="phone" label="Phone" type="tel" {...fieldProps} />
+          </div>
+        </FormSection>
+        <FormSection title="Role and team" description="What they do, where they sit and who they report to.">
+          <div className="form-grid">
+            <TextField name="jobTitle" label="Job title" {...fieldProps} />
           <Field id="employee-departmentId" label="Department" error={errors.departmentId}>
             <select
               id="employee-departmentId"
@@ -277,6 +287,10 @@ function EmployeeForm({ departments, employee }: EmployeeFormProps) {
               )}
             </select>
           </Field>
+          </div>
+        </FormSection>
+        <FormSection title="Employment" description="Start date, pay and whether they currently work here.">
+          <div className="form-grid">
           <TextField name="hireDate" label="Hire date" type="date" {...fieldProps} />
           <TextField name="salary" label="Salary" type="number" {...fieldProps} />
           {employee && (
@@ -294,7 +308,8 @@ function EmployeeForm({ departments, employee }: EmployeeFormProps) {
               </select>
             </Field>
           )}
-        </div>
+          </div>
+        </FormSection>
         <div className="form-actions">
           <ButtonLink to={employee ? `/employees/${employee.id}` : '/employees'}>Cancel</ButtonLink>
           <Button type="submit" variant="primary" disabled={saving}>
