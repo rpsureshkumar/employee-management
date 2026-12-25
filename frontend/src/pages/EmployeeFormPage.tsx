@@ -1,10 +1,16 @@
+import { Building2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type FieldErrors } from '../api/client';
 import { useApiQuery } from '../api/useApiQuery';
+import { Button, ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { FieldError } from '../components/FieldError';
+import { Field } from '../components/Field';
 import { LoadingState } from '../components/LoadingState';
+import { PageHeader } from '../components/PageHeader';
+import { useToast } from '../components/Toast';
 
 interface EmployeeInput {
   firstName: string;
@@ -120,20 +126,17 @@ interface TextFieldProps {
 function TextField({ name, label, type = 'text', values, errors, onChange }: TextFieldProps) {
   const id = `employee-${name}`;
   return (
-    <p>
-      <label htmlFor={id}>{label}</label>
-      <br />
+    <Field id={id} label={label} error={errors[name]}>
       <input
         id={id}
+        className="input"
         type={type}
         value={values[name]}
         onChange={(e) => onChange(name, e.target.value)}
         aria-invalid={errors[name] ? true : undefined}
         aria-describedby={errors[name] ? `${id}-error` : undefined}
       />
-      <br />
-      <FieldError id={`${id}-error`} message={errors[name]} />
-    </p>
+    </Field>
   );
 }
 
@@ -161,6 +164,7 @@ interface EmployeeFormProps {
 
 function EmployeeForm({ departments, employee }: EmployeeFormProps) {
   const navigate = useNavigate();
+  const toast = useToast();
   const [values, setValues] = useState<EmployeeInput>(employee ? toInput(employee) : EMPTY);
   const [managerSearch, setManagerSearch] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -193,9 +197,11 @@ function EmployeeForm({ departments, employee }: EmployeeFormProps) {
     try {
       if (employee) {
         await api.put(`/employees/${employee.id}`, { ...body, status: values.status });
+        toast('Employee saved');
         navigate(`/employees/${employee.id}`);
       } else {
         const created = await api.post<{ id: number }>('/employees', body);
+        toast('Employee added');
         navigate(`/employees/${created.id}`);
       }
     } catch (err) {
@@ -213,94 +219,90 @@ function EmployeeForm({ departments, employee }: EmployeeFormProps) {
   const fieldProps = { values, errors, onChange: change };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      {formError && <ErrorBanner message={formError} />}
-      <TextField name="firstName" label="First name" {...fieldProps} />
-      <TextField name="lastName" label="Last name" {...fieldProps} />
-      <TextField name="email" label="Email" type="email" {...fieldProps} />
-      <TextField name="phone" label="Phone" type="tel" {...fieldProps} />
-      <TextField name="jobTitle" label="Job title" {...fieldProps} />
-      <p>
-        <label htmlFor="employee-departmentId">Department</label>
-        <br />
-        <select
-          id="employee-departmentId"
-          value={values.departmentId}
-          onChange={(e) => change('departmentId', e.target.value)}
-          aria-invalid={errors.departmentId ? true : undefined}
-          aria-describedby={errors.departmentId ? 'employee-departmentId-error' : undefined}
-        >
-          <option value="">Select a department</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-        <br />
-        <FieldError id="employee-departmentId-error" message={errors.departmentId} />
-      </p>
-      <p>
-        <label htmlFor="employee-managerSearch">Find a manager</label>
-        <br />
-        <input
-          id="employee-managerSearch"
-          type="search"
-          value={managerSearch}
-          onChange={(e) => {
-            setManagerSearch(e.target.value);
-            change('managerId', '');
-          }}
-        />
-      </p>
-      <p>
-        <label htmlFor="employee-managerId">Manager</label>
-        <br />
-        <select
-          id="employee-managerId"
-          value={values.managerId}
-          onChange={(e) => change('managerId', e.target.value)}
-          aria-invalid={errors.managerId ? true : undefined}
-          aria-describedby={errors.managerId ? 'employee-managerId-error' : undefined}
-        >
-          <option value="">No manager</option>
-          {managerSearch.trim() === '' && employee?.manager && (
-            <option value={employee.manager.id}>
-              {employee.manager.firstName} {employee.manager.lastName}
-            </option>
+    <Card>
+      <form onSubmit={handleSubmit} noValidate className="card-body">
+        {formError && <ErrorBanner message={formError} />}
+        <div className="form-grid">
+          <TextField name="firstName" label="First name" {...fieldProps} />
+          <TextField name="lastName" label="Last name" {...fieldProps} />
+          <TextField name="email" label="Email" type="email" {...fieldProps} />
+          <TextField name="phone" label="Phone" type="tel" {...fieldProps} />
+          <TextField name="jobTitle" label="Job title" {...fieldProps} />
+          <Field id="employee-departmentId" label="Department" error={errors.departmentId}>
+            <select
+              id="employee-departmentId"
+              className="select"
+              value={values.departmentId}
+              onChange={(e) => change('departmentId', e.target.value)}
+              aria-invalid={errors.departmentId ? true : undefined}
+              aria-describedby={errors.departmentId ? 'employee-departmentId-error' : undefined}
+            >
+              <option value="">Select a department</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="employee-managerSearch" label="Find a manager" help="Type a name to list active employees.">
+            <input
+              id="employee-managerSearch"
+              className="input"
+              type="search"
+              value={managerSearch}
+              onChange={(e) => {
+                setManagerSearch(e.target.value);
+                change('managerId', '');
+              }}
+            />
+          </Field>
+          <Field id="employee-managerId" label="Manager" error={errors.managerId}>
+            <select
+              id="employee-managerId"
+              className="select"
+              value={values.managerId}
+              onChange={(e) => change('managerId', e.target.value)}
+              aria-invalid={errors.managerId ? true : undefined}
+              aria-describedby={errors.managerId ? 'employee-managerId-error' : undefined}
+            >
+              <option value="">No manager</option>
+              {managerSearch.trim() === '' && employee?.manager && (
+                <option value={employee.manager.id}>
+                  {employee.manager.firstName} {employee.manager.lastName}
+                </option>
+              )}
+              {managerSearch.trim() !== '' && (
+                <ManagerOptions term={managerSearch.trim()} excludeId={employee?.id} />
+              )}
+            </select>
+          </Field>
+          <TextField name="hireDate" label="Hire date" type="date" {...fieldProps} />
+          <TextField name="salary" label="Salary" type="number" {...fieldProps} />
+          {employee && (
+            <Field id="employee-status" label="Status" error={errors.status}>
+              <select
+                id="employee-status"
+                className="select"
+                value={values.status}
+                onChange={(e) => change('status', e.target.value)}
+                aria-invalid={errors.status ? true : undefined}
+                aria-describedby={errors.status ? 'employee-status-error' : undefined}
+              >
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+            </Field>
           )}
-          {managerSearch.trim() !== '' && (
-            <ManagerOptions term={managerSearch.trim()} excludeId={employee?.id} />
-          )}
-        </select>
-        <br />
-        <FieldError id="employee-managerId-error" message={errors.managerId} />
-      </p>
-      <TextField name="hireDate" label="Hire date" type="date" {...fieldProps} />
-      <TextField name="salary" label="Salary" type="number" {...fieldProps} />
-      {employee && (
-        <p>
-          <label htmlFor="employee-status">Status</label>
-          <br />
-          <select
-            id="employee-status"
-            value={values.status}
-            onChange={(e) => change('status', e.target.value)}
-            aria-invalid={errors.status ? true : undefined}
-            aria-describedby={errors.status ? 'employee-status-error' : undefined}
-          >
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-          <br />
-          <FieldError id="employee-status-error" message={errors.status} />
-        </p>
-      )}
-      <button type="submit" disabled={saving}>
-        Save
-      </button>{' '}
-      <Link to={employee ? `/employees/${employee.id}` : '/employees'}>Cancel</Link>
-    </form>
+        </div>
+        <div className="form-actions">
+          <ButtonLink to={employee ? `/employees/${employee.id}` : '/employees'}>Cancel</ButtonLink>
+          <Button type="submit" variant="primary" disabled={saving}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 
@@ -308,12 +310,21 @@ function EmployeeFormLoader({ employeeId }: { employeeId?: string }) {
   const departments = useApiQuery<Department[]>('/departments');
   return (
     <>
-      {departments.loading && <LoadingState />}
-      {departments.error && <ErrorBanner message={departments.error} />}
+      {departments.loading && <LoadingState rows={6} />}
+      {departments.error && <ErrorBanner message={departments.error} onRetry={departments.retry} />}
       {departments.data && departments.data.length === 0 && (
-        <p>
-          Add a department first. <Link to="/departments/new">Add department</Link>
-        </p>
+        <Card>
+          <EmptyState
+            icon={Building2}
+            title="Add a department first"
+            description="Every employee belongs to a department."
+            action={
+              <ButtonLink variant="primary" to="/departments/new">
+                Add department
+              </ButtonLink>
+            }
+          />
+        </Card>
       )}
       {departments.data && departments.data.length > 0 && (
         employeeId ? (
@@ -327,9 +338,9 @@ function EmployeeFormLoader({ employeeId }: { employeeId?: string }) {
 }
 
 function EditLoader({ employeeId, departments }: { employeeId: string; departments: Department[] }) {
-  const { data, loading, error } = useApiQuery<EmployeeDetail>(`/employees/${employeeId}`);
-  if (loading) return <LoadingState />;
-  if (error) return <ErrorBanner message={error} />;
+  const { data, loading, error, retry } = useApiQuery<EmployeeDetail>(`/employees/${employeeId}`);
+  if (loading) return <LoadingState rows={6} />;
+  if (error) return <ErrorBanner message={error} onRetry={retry} />;
   return data ? <EmployeeForm departments={departments} employee={data} /> : null;
 }
 
@@ -337,7 +348,10 @@ export function EmployeeFormPage() {
   const { id } = useParams();
   return (
     <>
-      <h1>{id ? 'Edit employee' : 'Add employee'}</h1>
+      <PageHeader
+        title={id ? 'Edit employee' : 'Add employee'}
+        description={id ? 'Update this person’s details.' : 'Enter the details of the new employee.'}
+      />
       <EmployeeFormLoader employeeId={id} />
     </>
   );

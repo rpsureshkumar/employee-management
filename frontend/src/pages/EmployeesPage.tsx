@@ -1,12 +1,20 @@
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApiQuery } from '../api/useApiQuery';
+import { Button, ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
+import { DataTable } from '../components/DataTable';
+import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { LoadingState } from '../components/LoadingState';
+import { PageHeader } from '../components/PageHeader';
+import { TableSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { formatDate, initials } from '../format';
 
 const DEFAULT_SORT = 'lastName,asc';
 const SEARCH_DELAY_MS = 300;
+const PAGE_SIZE = 20;
 
 interface Department {
   id: number;
@@ -58,12 +66,17 @@ export function EmployeesPage() {
   if (departmentId) query.set('departmentId', departmentId);
   if (status) query.set('status', status);
 
-  const { data, loading, error } = useApiQuery<EmployeePage>(`/employees?${query}`);
+  const { data, loading, error, retry } = useApiQuery<EmployeePage>(`/employees?${query}`);
   const departments = useApiQuery<Department[]>('/departments').data;
 
   // The box keeps what was typed; the URL (and so the list) follows 300 ms later.
   const [searchText, setSearchText] = useState(search);
-  useEffect(() => setSearchText(search), [search]);
+  const [seenSearch, setSeenSearch] = useState(search);
+  if (search !== seenSearch) {
+    // The address changed (for example Clear filters): show it in the box.
+    setSeenSearch(search);
+    setSearchText(search);
+  }
   useEffect(() => {
     if (searchText === search) return;
     const timer = setTimeout(() => changeFilter('search', searchText), SEARCH_DELAY_MS);
@@ -96,68 +109,113 @@ export function EmployeesPage() {
     return sortDirection === 'desc' ? 'descending' : 'ascending';
   }
 
+  const isEmptyList = data !== null && data.totalItems === 0 && !filtered;
+  const first = (pageNumber - 1) * PAGE_SIZE + 1;
+
   return (
     <>
-      <h1>Employees</h1>
-      <div className="filters">
-        <label>
-          Search
-          <input
-            type="search"
-            value={searchText}
-            placeholder="Name or email"
-            onChange={(event) => setSearchText(event.target.value)}
+      <PageHeader
+        title="Employees"
+        description="Find, review and manage everyone in the company."
+        action={
+          !isEmptyList && (
+            <ButtonLink variant="primary" to="/employees/new">
+              <Plus size={16} aria-hidden />
+              Add employee
+            </ButtonLink>
+          )
+        }
+      />
+      <Card>
+        <div className="toolbar">
+          <div className="field grow">
+            <label htmlFor="employee-search">Search</label>
+            <div className="search">
+              <Search size={16} aria-hidden />
+              <input
+                id="employee-search"
+                className="input"
+                type="search"
+                value={searchText}
+                placeholder="Name or email"
+                onChange={(event) => setSearchText(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="employee-department">Department</label>
+            <select
+              id="employee-department"
+              className="select"
+              value={departmentId}
+              onChange={(event) => changeFilter('departmentId', event.target.value)}
+            >
+              <option value="">All</option>
+              {(Array.isArray(departments) ? departments : []).map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="employee-status">Status</label>
+            <select
+              id="employee-status"
+              className="select"
+              value={status}
+              onChange={(event) => changeFilter('status', event.target.value)}
+            >
+              <option value="">All</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </div>
+        </div>
+        {loading && <TableSkeleton rows={8} />}
+        {error && (
+          <div className="card-body">
+            <ErrorBanner message={error} onRetry={retry} />
+          </div>
+        )}
+        {data && data.totalItems === 0 && filtered && (
+          <EmptyState
+            icon={Search}
+            title="No employees match your search"
+            description="Try a different name or clear the filters."
+            action={
+              <ButtonLink to="/employees">Clear filters</ButtonLink>
+            }
           />
-        </label>
-        <label>
-          Department
-          <select value={departmentId} onChange={(event) => changeFilter('departmentId', event.target.value)}>
-            <option value="">All</option>
-            {(Array.isArray(departments) ? departments : []).map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Status
-          <select value={status} onChange={(event) => changeFilter('status', event.target.value)}>
-            <option value="">All</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-        </label>
-      </div>
-      {loading && <LoadingState />}
-      {error && <ErrorBanner message={error} />}
-      {data && data.totalItems === 0 && filtered && (
-        <>
-          <p>No employees match your search</p>
-          <p>
-            <Link to="/employees">Clear filters</Link>
-          </p>
-        </>
-      )}
-      {data && data.totalItems === 0 && !filtered && (
-        <>
-          <p>No employees yet</p>
-          <p>
-            <Link to="/employees/new">Add employee</Link>
-          </p>
-        </>
-      )}
-      {data && data.items.length > 0 && (
-        <>
-          <div className="table-scroll">
-            <table>
-              <caption className="visually-hidden">Employees</caption>
+        )}
+        {isEmptyList && (
+          <EmptyState
+            icon={Users}
+            title="No employees yet"
+            description="Add your first employee to start building the team."
+            action={
+              <ButtonLink variant="primary" to="/employees/new">
+                <Plus size={16} aria-hidden />
+                Add employee
+              </ButtonLink>
+            }
+          />
+        )}
+        {data && data.items.length > 0 && (
+          <>
+            <DataTable caption="Employees">
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
                     <th key={column.sortField} scope="col" aria-sort={ariaSort(column.sortField)}>
-                      <button type="button" onClick={() => sortBy(column.sortField)}>
+                      <button type="button" className="sort-btn" onClick={() => sortBy(column.sortField)}>
                         {column.label}
+                        {column.sortField === sortField &&
+                          (sortDirection === 'desc' ? (
+                            <ArrowDown size={14} aria-hidden />
+                          ) : (
+                            <ArrowUp size={14} aria-hidden />
+                          ))}
                       </button>
                     </th>
                   ))}
@@ -171,39 +229,47 @@ export function EmployeesPage() {
                     onClick={() => navigate(`/employees/${employee.id}`)}
                   >
                     <td>
-                      <Link to={`/employees/${employee.id}`} onClick={(e) => e.stopPropagation()}>
-                        {employee.firstName} {employee.lastName}
-                      </Link>
+                      <div className="person">
+                        <span className="avatar" aria-hidden="true">
+                          {initials(employee.firstName, employee.lastName)}
+                        </span>
+                        <Link to={`/employees/${employee.id}`} onClick={(e) => e.stopPropagation()}>
+                          {employee.firstName} {employee.lastName}
+                        </Link>
+                      </div>
                     </td>
                     <td>{employee.email}</td>
                     <td>{employee.jobTitle}</td>
                     <td>{employee.department?.name}</td>
-                    <td>{employee.hireDate}</td>
+                    <td>{formatDate(employee.hireDate)}</td>
                     <td>
                       <StatusBadge status={employee.status} />
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-          <nav aria-label="Pages">
-            <button type="button" disabled={pageNumber <= 1} onClick={() => goToPage(pageNumber - 1)}>
-              Previous
-            </button>{' '}
-            <span>
-              Page {pageNumber} of {data.totalPages}
-            </span>{' '}
-            <button
-              type="button"
-              disabled={pageNumber >= data.totalPages}
-              onClick={() => goToPage(pageNumber + 1)}
-            >
-              Next
-            </button>
-          </nav>
-        </>
-      )}
+            </DataTable>
+            <nav aria-label="Pages" className="pagination">
+              <span>
+                Showing {first}–{first + data.items.length - 1} of {data.totalItems}
+              </span>
+              <div className="pager">
+                <span>
+                  Page {pageNumber} of {data.totalPages}
+                </span>
+                <Button small disabled={pageNumber <= 1} onClick={() => goToPage(pageNumber - 1)}>
+                  <ChevronLeft size={16} aria-hidden />
+                  Previous
+                </Button>
+                <Button small disabled={pageNumber >= data.totalPages} onClick={() => goToPage(pageNumber + 1)}>
+                  Next
+                  <ChevronRight size={16} aria-hidden />
+                </Button>
+              </div>
+            </nav>
+          </>
+        )}
+      </Card>
     </>
   );
 }

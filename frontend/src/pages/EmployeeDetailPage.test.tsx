@@ -51,7 +51,7 @@ describe('EmployeeDetailPage', () => {
     renderAt('/employees');
     await userEvent.click(await screen.findByRole('row', { name: /Eve Worker/ }));
     expect(await screen.findByRole('heading', { name: 'Eve Worker' })).toBeInTheDocument();
-    for (const text of ['eve@example.com', '+1 555 0100', 'Engineer', 'Engineering', '2024-01-15', '85000', 'ACTIVE']) {
+    for (const text of ['eve@example.com', '+1 555 0100', 'Engineer', 'Engineering', '15 Jan 2024', '85,000', 'Active']) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
   });
