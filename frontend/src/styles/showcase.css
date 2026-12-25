@@ -161,6 +161,12 @@ form.card-body { padding: 0; }
   .profile-facts { padding: 0 var(--space-5) var(--space-5); }
   .profile-actions .btn, .form-actions .btn { flex: 1; justify-content: center; }
   .form-actions { padding: var(--space-3) var(--space-4); }
+  .table-stacked { min-width: 0; }
+  .table-stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-stacked, .table-stacked tbody, .table-stacked tr, .table-stacked td { display: block; width: 100%; }
+  .table-stacked tr { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+  .table-stacked td { height: auto; padding: var(--space-1) 0; border: 0; }
+  .table-stacked .cell-actions { justify-content: flex-start; }
   .form-section { padding: var(--space-5) var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar, .quick-action, .chip { transition: none; } }

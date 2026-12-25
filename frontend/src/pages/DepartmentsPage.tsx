@@ -117,7 +117,7 @@ export function DepartmentsPage() {
       )}
       {departments.length > 0 && (
         <Card>
-          <DataTable caption="Departments">
+          <DataTable caption="Departments" stacked>
             <thead>
               <tr>
                 <th scope="col">Name</th>

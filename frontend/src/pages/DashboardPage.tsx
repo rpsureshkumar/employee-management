@@ -162,7 +162,7 @@ export function DashboardPage() {
                       </defs>
                       <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 3" />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-                      <YAxis tickLine={false} axisLine={false} allowDecimals={false} domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
+                      <YAxis tickLine={false} axisLine={false} allowDecimals={false} domain={[0, 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
                       <Tooltip formatter={(value) => [value, 'Employees']} />
                       <Area type="monotone" dataKey="headcount" stroke="var(--chart-1)" strokeWidth={2.5} fill="url(#headcountFill)" />
                     </AreaChart>
@@ -199,7 +199,7 @@ export function DashboardPage() {
                     </ResponsiveContainer>
                     <div className="donut-total">
                       <strong>{partsTotal}</strong>
-                      <span>Active</span>
+                      <span>Employees</span>
                     </div>
                   </div>
                   <ul className="legend" aria-label="Active employees per department">

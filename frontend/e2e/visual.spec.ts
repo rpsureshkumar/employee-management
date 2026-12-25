@@ -15,10 +15,10 @@ const FIRST_NAMES = ['Ana', 'Ben', 'Chloe', 'Dev', 'Elena', 'Femi', 'Grace', 'Hi
 const LAST_NAMES = ['Silva', 'Okafor', 'Meyer', 'Patel', 'Rossi', 'Nakamura', 'Haddad', 'Larsen', 'Costa', 'Singh']
 const TITLES = ['Software Engineer', 'Product Designer', 'Account Executive', 'HR Partner', 'Financial Analyst', 'Support Lead']
 const DEPARTMENTS = [
-  { id: 1, name: 'Engineering', description: 'Builds and runs the product', employeeCount: 12 },
-  { id: 2, name: 'Sales', description: 'Brings in new customers', employeeCount: 8 },
-  { id: 3, name: 'Design', description: 'Research and product design', employeeCount: 5 },
-  { id: 4, name: 'Human Resources', description: 'Hiring, onboarding and culture', employeeCount: 4 },
+  { id: 1, name: 'Engineering', description: 'Builds and runs the product', employeeCount: 11 },
+  { id: 2, name: 'Sales', description: 'Brings in new customers', employeeCount: 7 },
+  { id: 3, name: 'Design', description: 'Research and product design', employeeCount: 4 },
+  { id: 4, name: 'Human Resources', description: 'Hiring, onboarding and culture', employeeCount: 3 },
   { id: 5, name: 'Finance', description: null, employeeCount: 3 },
   { id: 6, name: 'Legal', description: 'Contracts and compliance', employeeCount: 0 },
 ]
